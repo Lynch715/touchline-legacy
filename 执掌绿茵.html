@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="执掌绿茵">
 <meta name="touchline-distribution" content="standalone">
-<meta name="touchline-build" content="20261126.3">
+<meta name="touchline-build" content="20261130.2">
 
 
 
@@ -514,6 +514,14 @@ a.plink:hover{color:#ffffff}
 .more-entry strong{display:block;font-size:15px;margin-bottom:4px}
 .more-entry .hint{display:block;white-space:normal}
 .more-back{margin-bottom:12px}
+.update-log{margin-top:16px}
+.update-release{border-top:1px solid var(--row-line)}
+.update-release summary{cursor:pointer;padding:12px 2px;line-height:1.5}
+.update-release summary::marker{color:var(--acc)}
+.update-release summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.update-release summary .hint{margin-left:10px}
+.update-release ul{margin:0 0 14px;padding-left:24px;line-height:1.6;overflow-wrap:anywhere}
+.update-release li+li{margin-top:6px}
 .cheat-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;margin:12px 0}
 .cheat-fields :is(input,select,.select-trigger){width:100%;margin-top:4px;min-height:40px}
 .cheat-fields :is(input,select){display:block}
@@ -4816,9 +4824,9 @@ function vNationSquad(v){
   const ownLoans=pool.filter(p=>p.loan?.owner===WORLD.userClub&&!WORLD.needJob);
   function paint(){
     summary.textContent=`征召 ${T.players.length}/${NATIONAL_ROSTER_MAX} 人 · ${locked?'本届名单已锁定，首发与战术仍可调整':'大赛开赛前可调整征召名单'}`;
-    const query=search.value.trim().toLowerCase();
+    const query=legendSearchKey(search.value);
     const selected=T.players.map(P).filter(Boolean);
-    const matches=query?pool.filter(p=>[p.cn,p.name].some(name=>name?.toLowerCase().includes(query))):[...ownLoans,...pool.slice(0,60)];
+    const matches=query?pool.filter(p=>playerNameMatches(p,query)):[...ownLoans,...pool.slice(0,60)];
     const players=query?matches:[...new Set([...selected,...matches])];
     rows.innerHTML='';
     if(!players.length) rows.appendChild(el('div','empty','没有找到符合条件的球员'));
@@ -6233,28 +6241,50 @@ function fitAttrsToOverall(A,pos,target){
   }
 }
 const NAT_EN2CN={"England":"英格兰","Spain":"西班牙","Italy":"意大利","Germany":"德国","France":"法国","Portugal":"葡萄牙","Netherlands":"荷兰","Norway":"挪威","Croatia":"克罗地亚","Argentina":"阿根廷","Scotland":"苏格兰","Hungary":"匈牙利","Republic of Ireland":"爱尔兰","Northern Ireland":"北爱尔兰","Ghana":"加纳","Ukraine":"乌克兰","Poland":"波兰","Morocco":"摩洛哥","Denmark":"丹麦","Sweden":"瑞典","Wales":"威尔士","Czechia":"捷克","Mexico":"墨西哥","United States":"美国","New Zealand":"新西兰","Iceland":"冰岛","Romania":"罗马尼亚","Finland":"芬兰","Brazil":"巴西","Belgium":"比利时","Austria":"奥地利","Switzerland":"瑞士","Turkey":"土耳其","Greece":"希腊","Serbia":"塞尔维亚","Japan":"日本","Korea Republic":"韩国","Colombia":"哥伦比亚","Uruguay":"乌拉圭","Senegal":"塞内加尔","Nigeria":"尼日利亚","Cameroon":"喀麦隆","Egypt":"埃及","Algeria":"阿尔及利亚","Slovakia":"斯洛伐克","Slovenia":"斯洛文尼亚"};
-function makeRealPlayer(row, clubId){
-  let [name,pos,pos2,age,overall,potential,nat,values]=row;
-  if(age>=35){
-    const k = age>=40 ? (age-34)*0.05 : (age-34)*0.03;
-    overall = Math.max(30, Math.round(overall * (1 - k)));
-    potential = Math.min(potential, overall);
+const ROSTER_CALIBRATION_KEYS=Object.fromEntries(POSITIONS.map(pos=>{
+  const body=bodyAttrMod(...BODY_BY_POS[pos].mid,pos), weights=POS_WEIGHTS[pos];
+  return [pos,Object.keys(weights).sort((a,b)=>Number(a in body)-Number(b in body)||weights[b]-weights[a])];
+}));
+function rosterPlayerAttrs(row, height, weight, overall, calibrate){
+  const pos=row[1], values=row[7], a={};
+  REAL_ATTR_KEYS.forEach((key,i)=>{ a[key]=values[i]; });
+  fitAttrsToOverall(a,pos,overall*2);
+  applyBody(a,height,weight,pos);
+  if(!calibrate)return a;
+
+  // 优先调整非身材属性，保留身高、体重造成的属性差异。
+  const current=Math.round(calcCA(a,pos)/2), dir=Math.sign(overall-current);
+  if(!dir)return a;
+  for(let round=0;round<19;round++){
+    for(const key of ROSTER_CALIBRATION_KEYS[pos]){
+      const next=a[key]+dir;
+      if(next<1||next>20)continue;
+      a[key]=next;
+      const rating=Math.round(calcCA(a,pos)/2);
+      if(rating===overall)return a;
+      if(dir*(rating-overall)>0){
+        a[key]-=dir;
+        return a;
+      }
+    }
   }
-  const A={};
-  REAL_ATTR_KEYS.forEach((key,i)=>{ A[key]=values[i]; });
-  fitAttrsToOverall(A,pos,overall*2);
-  const body=REAL_BODY[name] || estBody(pos);
-  const [ht,wt]=body;
-  applyBody(A, ht, wt, pos);
+  return a;
+}
+function makeRealPlayer(row, clubId){
+  const [name,pos,pos2,age,overall,potential,nat]=row;
   const club=WORLD.clubs[clubId];
+  const profile=VERIFIED_ROSTER_PROFILES[club?.en]?.[name];
+  const [ht,wt]=profile?.body||REAL_BODY[name]||estBody(pos);
+  const A=rosterPlayerAttrs(row,ht,wt,overall,true);
+  const ca=calcCA(A,pos);
   const ref=REAL_NAME_CN[name];
   const cnName = ref? ref[0] : name;
-  const natCN = (ref&&ref[1]) || NAT_EN2CN[nat] || nat || (club&&NATIONS[club.nation]? NATIONS[club.nation].name : "");
+  const natCN = ROSTER_NATIONALITY_ALIASES[nat]||ROSTER_NATIONALITIES[nat]||ref?.[1]||nat||NATIONS[club?.nation]?.name||"";
   const parts=cnName.split("·");
   const p={
     id:nextPid(), createdAbs:absDay(), first:parts.length>1?parts[0]:"", last:parts[parts.length-1], name, cn:cnName,
     pos, pos2:[...pos2], age, clubId, nat:natCN, rg:(club&&NATIONS[club.nation])?NATIONS[club.nation].rg:"eng",
-    height:ht, weight:wt, a:A, ca:calcCA(A,pos), ca0:calcCA(A,pos), pa:Math.max(overall,potential)*2,
+    height:ht, weight:wt, a:A, ca, ca0:ca, pa:Math.max(potential*2,ca),
     condition:100, morale:ri(60,88), injury:0, injType:"", sharp:ri(70,95),
     contract:WORLD.season+2, wage:0, value:0,
     apps:0, goals:0, assists:0, cleanSheet:0, ratingSum:0, motm:0, yellow:0, red:0, susp:0,
@@ -6262,13 +6292,56 @@ function makeRealPlayer(row, clubId){
     scouted:0, homegrown:false, form:[], realData:true, honors:[], playstyles:[],
     ambition:ri(1,20), loyalty:ri(1,20), bigGame:ri(1,20), consistency:ri(1,20)
   };
+  if(profile)p.rosterName=profile.name;
   p.development={season:WORLD.season,games:0,apps:0,weeks:0,startCA:p.ca};
-  p.pa=Math.max(p.pa,p.ca); p.prof=genProf();
+  p.prof=genProf();
   // 副位置去掉与主位置相同的项
   p.pos2=p.pos2.filter(x=>x!==pos);
   p.wage=calcWage(p,club?club.rep:50); p.value=calcValue(p);
   assignPlaystyles(p);
   return p;
+}
+function migrateRealRosterRatings(){
+  if(WORLD.realRosterRatingsV2)return;
+  const usedCalibratedRatings=!!WORLD.realRosterRatingsV1;
+  WORLD.realRosterRatingsV2=true;
+  if(WORLD.season!==2026)return;
+  const rowsByName=new Map();
+  for(const [club,rows] of Object.entries(REAL_ROSTERS)){
+    for(const row of rows){
+      if(!rowsByName.has(row[0]))rowsByName.set(row[0],[]);
+      rowsByName.get(row[0]).push({row,profile:VERIFIED_ROSTER_PROFILES[club]?.[row[0]]});
+    }
+  }
+  for(const p of Object.values(WORLD.players)){
+    if(!p.realData||p.squadSourceId||p.legend||p.retired||p.createdAbs!==2026*400||
+      (usedCalibratedRatings&&!p.rosterName)||p.apps||p.careerApps||p.trainingLast||
+      p.development?.weeks||p.dev||p.ca0!==p.ca||
+      !Number.isFinite(p.height)||!Number.isFinite(p.weight))continue;
+    const matches=(rowsByName.get(p.name)||[]).filter(({row,profile})=>{
+      const [,pos,,age,overall,potential]=row;
+      if(pos!==p.pos||age!==p.age)return false;
+      if(usedCalibratedRatings&&(!profile||profile.name!==p.rosterName))return false;
+      const oldOverall=usedCalibratedRatings||age<35?overall:Math.max(30,Math.round(overall*(1-(age-34)*(age>=40?.05:.03))));
+      const oldPotential=usedCalibratedRatings?potential:age<35?Math.max(overall,potential):oldOverall;
+      if(p.pa!==Math.max(p.ca,oldPotential*2))return false;
+      const old=rosterPlayerAttrs(row,p.height,p.weight,oldOverall,usedCalibratedRatings);
+      return p.ca===calcCA(old,pos)&&ATTR_KEYS.every(key=>old[key]===p.a[key]);
+    });
+    // 多份名单若无法唯一还原当前球员的原始总评，沿用存档中的数值。
+    if(!matches.length)continue;
+    const {row,profile}=matches[0];
+    if(matches.some(m=>m.row[4]!==row[4]||m.row[5]!==row[5]||m.profile?.name!==profile?.name))continue;
+    const [height,weight]=profile?.body||[p.height,p.weight];
+    const a=rosterPlayerAttrs(row,height,weight,row[4],true);
+    const ca=calcCA(a,p.pos), pa=Math.max(row[5]*2,ca);
+    if(profile)p.rosterName=profile.name;
+    if(height===p.height&&weight===p.weight&&ca===p.ca&&pa===p.pa&&ATTR_KEYS.every(key=>a[key]===p.a[key]))continue;
+    Object.assign(p,{a,ca,ca0:ca,pa,height,weight});
+    if(p.development?.season===WORLD.season)p.development.startCA=ca;
+    p.value=calcValue(p);
+    assignPlaystyles(p);
+  }
 }
 function markAcademyPlayer(p){
   p.homegrown=true;
@@ -6336,58 +6409,144 @@ const EXPANSION_ROSTERS={
 function squadNameKey(name){
   return name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
 }
+const ROSTER_NATIONALITY_ALIASES={
+  Holland:"荷兰","South Korea":"韩国","Czech Republic":"捷克",
+  "Côte d'Ivoire":"科特迪瓦","Ivory Coast":"科特迪瓦","DR Congo":"刚果民主共和国","Congo DR":"刚果民主共和国",
+  "Bosnia and Herzegovina":"波黑",Bosnia:"波黑","波斯尼亚和黑塞哥维那":"波黑",
+  "Cape Verde":"佛得角","Cape Verde Islands":"佛得角"
+};
+const ROSTER_NATIONALITIES={...Object.fromEntries(Object.entries(WC_CN2EN).map(([cn,en])=>[en,cn])),...NAT_EN2CN};
+function rosterNationality(nat){
+  return ROSTER_NATIONALITY_ALIASES[nat]||ROSTER_NATIONALITIES[nat]||nat||"";
+}
+// 俱乐部官方登记的全名，用于区分原名单里同名、同岁、同国籍的球员。
+const VERIFIED_ROSTER_PROFILES={
+  "Paris Saint-Germain":{Vitinha:{name:"Vítor Machado Ferreira",body:[172,64]}},
+  Genoa:{Vitinha:{name:"Vítor Manuel Carvalho de Oliveira",body:[178,74]}}
+};
+// 同一名英格兰后卫曾租借伯明翰，2026/27 名单采用博尔顿签约记录。
+const SUPERSEDED_ROSTER_ROWS={"Birmingham City":{"Ben Davies":257097}};
+function originalRosterEntry(row,club){
+  if(EXPANSION_ROSTER_BY_ID.has(SUPERSEDED_ROSTER_ROWS[club]?.[row[0]]))return null;
+  return {name:row[0],pos:row[1],age:row[3],nat:row[6],rosterName:VERIFIED_ROSTER_PROFILES[club]?.[row[0]]?.name};
+}
+const EXPANSION_ROSTER_BY_ID=new Map(Object.values(EXPANSION_ROSTERS).flat().map(row=>[row[0],row]));
+// 按来源球员 ID 补录：Wikidata P2446 中文标签及磐田喜悦官方日英对照名单。
+const EXPANSION_CHINESE_NAMES={
+  33781:"维托·曼诺内",39827:"雅各布·巴特菲尔德",48098:"占士·威尔逊",77383:"川岛永嗣",
+  89649:"约翰内斯·布林基斯",94603:"柏德列·巴亚",95435:"康纳·威克汉姆",98249:"乾贵士",
+  104564:"乔·戴",106708:"丹尼·马约",121454:"罗宾·克劳瑟",122223:"山姆·克卢卡斯",
+  128900:"纳撒尼尔·查洛巴",129054:"大卫·戴维斯",129062:"杰克·普莱斯",145553:"马特·哥登",
+  154860:"为田大贵",156939:"宾·汉尼根",158713:"理查德·斯莫伍德",163530:"亚当·里奇",
+  167254:"多米尼克·波尔",169295:"扬-亨德里克·马克斯",175740:"祖·拉菲迪",183172:"皮尔斯·斯威尼",
+  183284:"赖恩·英尼斯",183299:"卡勒姆·罗宾逊",185702:"丹尼·萝丝",188912:"牲川步见",
+  192364:"安格斯·麦当奴",192766:"格维昂·爱德华兹",197791:"雅诺伊·多纳西恩",197830:"乔希·西恩",
+  203127:"康纳·麦格兰德尔",204684:"杰克·鲍威尔",209291:"杰克·博纳姆",213334:"多明尼克·奥化",
+  215118:"卡勒姆·钱伯斯",224503:"马克西米利安·沃尔夫拉姆",240083:"乔治·拜尔斯",242607:"汤姆·达利森",
+  244040:"洛伊德·琼斯",244130:"苏莱·凯凯",244338:"佩利-拉多克·文宾素",264310:"基努·施陶德",
+  270988:"本·普林顿",278166:"阿马里伊·贝尔",287528:"康纳·马奥尼",289411:"马高·马罗斯",
+  293570:"莱恩·克罗斯代尔",307300:"松原后",308388:"凯尔·登普西",314183:"卡尔兰·格兰特",
+  314341:"克里斯·威洛克",319300:"西恩·哈里斯",322677:"黄添喜",325216:"安东尼·斯库利",
+  340921:"杰克·杜尔尼-海耶斯",342047:"积克·费斯禾达",344589:"杰克·阿奇森",345760:"戴维·特恩布尔",
+  347481:"亚当·刘易斯",351597:"席恩·赖佛瑞",352393:"克里斯托弗·罗基亚",356077:"上原力也",
+  358502:"三浦龙辉",364409:"加比尔·奥苏",364711:"瑞安·罗夫特",370138:"克伦·戈登",
+  375044:"宾·史堤芬臣",380029:"赖恩·邦姆",386148:"乔·奎格利",386201:"阿奇·戴维斯",
+  396176:"托马斯·桑",396678:"阿尔菲·基尔格尔",406638:"奥利弗·斯基普",410477:"李维士·蒙斯马",
+  411229:"祖·兰坚卡斯提洛",414892:"佐治·米拿",419025:"康纳·考文垂",425713:"艾坚·法美禾",
+  425799:"汤·巴尼斯",425800:"佐敦·薛普利",425872:"山姆·斯图伯斯",426426:"乔许·戈登",
+  431422:"弥敦·托达",432179:"列斯·高尔",433257:"阿尔文·阿皮亚",444571:"居迪斯·迪治",
+  452809:"泰拿·丹顿",453597:"云逊·马素",456111:"威廉·曼尼恩",459843:"列高·哈克特-费尔柴德",
+  470128:"森·戴尔比",470594:"克林顿·莫拉",470608:"里斯·迪瓦恩",482999:"哈维·桑德斯",
+  484215:"托比·薛比历",484389:"基兰·华特斯",486001:"史提芬·获加",499604:"迪安·佩雷拉",
+  502073:"泰勒·佩里",503759:"宾·豪斯",503918:"泰尼斯·福纳",504518:"科菲·巴尔默",
+  504855:"约翰·麦卡蒂",504904:"赞恩·韦斯布鲁基",505307:"瑞恩·德哈维兰",505548:"路尔·屈臣",
+  507700:"布兰登·威廉姆斯",509268:"丹尼尔·巴蒂",512354:"马尔科姆·埃比奥维",526873:"积基·伊斯活特",
+  527791:"杰克·斯帕克斯",530879:"凯恩·拉姆塞",532192:"乔治·洛依德",533911:"哈里·凯特",
+  551964:"马修·丹尼斯",555545:"奥萨马·阿什利",565911:"克莱迪·洛洛斯",568007:"本·奈特",
+  573133:"查理·麦肯",577779:"詹姆斯·戴莉",581672:"塞缪尔·伊林",585550:"加文·巴祖努",
+  586984:"丹尼尔·奥戈克",599739:"沙维亚·西蒙斯",614064:"谢斯柏·文",614154:"斯拉维·斯帕索夫",
+  617019:"马修·加伯特",623560:"利亚姆·肖",626474:"鲁宾·科尔威尔",632730:"上夷克典",
+  633129:"乔治·纳斯",633168:"加桑·阿哈德梅",633659:"马菲·格列",635445:"杰登·纳尔逊",
+  644725:"渡邉りょう",657994:"亚伦·罗维",671975:"里奥·阿德比西",672526:"哈利·李安纳",
+  683846:"艾朗·达维",683848:"祖·古宾斯",684283:"扎克·杰科克",685008:"佐藤大树",
+  696324:"比利·库梅蒂奥",696762:"乔纳森·汤姆金森",697278:"查理·韦士打",701043:"野泽零温",
+  704398:"拉斐尔·博尔赫斯·罗德里格斯",731755:"贾海姆·赫德利",733098:"川崎一辉",741948:"宾·加列迪",
+  808456:"基兰·恩温亚",811292:"桑尼·考克斯",813620:"相田勇树",834467:"科埃",
+  854884:"费迪·德雷珀",855686:"加藤大育",871229:"乔治·霍尔",895375:"江崎巧朗",
+  900219:"藤原健介",906254:"克里斯·福里诺-约瑟夫",916786:"川合德孟",921735:"布兰登·凯拉",
+  924565:"西久保骏介",944208:"小原基树",1024102:"小池直矢",1030662:"植村洋斗",
+  1072898:"杰尔·卜亚卜",1126405:"甲斐佑苍",1126412:"石冢莲步",1134026:"中岛佳太郎",
+  1134201:"卡多索·瓦雷拉",1140194:"桑原航太",1140195:"吉村瑠晟",1141155:"太田龙之介",
+  1147627:"奥田悠真",1397714:"西野阳向",1402128:"增田大空",1416302:"西冈健斗",
+};
+function expansionPlayerName(row){
+  const [id,name,,,nat,,,cn]=row;
+  const ref=REAL_NAME_CN[name];
+  return cn||EXPANSION_CHINESE_NAMES[id]||(ref?.[1]===nat?ref[0]:name);
+}
+function registerRosterPlayer(registered,entry){
+  const key=squadNameKey(entry.name), nat=rosterNationality(entry.nat);
+  const keys=nat==="中国"?[key,key.split(" ").reverse().join(" ")]:[key];
+  const id=entry.squadSourceId, tolerance=(id===257097||id===474225)?1:2;
+  if(id&&registered.has(id))return false;
+  const seen=keys.some(k=>registered.get(k)?.some(other=>{
+    if(id&&other.squadSourceId)return false; // 两份独立来源 ID
+    if(entry.rosterName||other.rosterName)return entry.rosterName===other.rosterName;
+    if((entry.pos==="GK")!==(other.pos==="GK"))return false;
+    const ageGap=entry.age==null||other.age==null?null:Math.abs(entry.age-other.age);
+    if(nat===other.nat)return ageGap===null||ageGap<=tolerance;
+    // 旧名单混用了改籍前后的资料。全名、年龄和位置同时相符时，沿用先登记的球队。
+    return !id&&!other.squadSourceId&&key.includes(" ")&&ageGap!==null&&ageGap<=1&&
+      POS_GRP[entry.pos]===POS_GRP[other.pos];
+  }));
+  if(seen)return false;
+  if(!registered.has(key))registered.set(key,[]);
+  registered.get(key).push({...entry,nat});
+  if(id)registered.set(id,true);
+  return true;
+}
 function registeredSquadPlayers(includeOriginal=false){
   const register=new Map(), elapsed=WORLD.season-2026;
-  const add=(name,age,keeper)=>{
-    const key=squadNameKey(name);
-    if(!register.has(key)) register.set(key,[]);
-    register.get(key).push([age,keeper]);
-  };
-  for(const p of Object.values(WORLD.players)) if(p.realData) add(p.name,p.age-elapsed,p.pos==="GK");
+  for(const p of Object.values(WORLD.players))if(p.realData){
+    const {name,pos,age,nat,squadSourceId,rosterName}=p;
+    registerRosterPlayer(register,{name,pos,age:age-elapsed,nat,squadSourceId,rosterName});
+  }
   if(includeOriginal){
     // 旧档即使已卖人或退役，也不能从原始名单再生成同一个人。
-    const originalNames=new Set();
-    for(const c of WORLD.clubs) for(const row of REAL_ROSTERS[c.en]||[]){
-      if(originalNames.has(row[0])) continue;
-      originalNames.add(row[0]);add(row[0],row[3],row[1]==="GK");
+    for(const c of WORLD.clubs)for(const row of REAL_ROSTERS[c.en]||[]){
+      const entry=originalRosterEntry(row,c.en);
+      if(entry)registerRosterPlayer(register,entry);
     }
   }
   return register;
 }
 function genExpansionSquad(club,registered){
   const elapsed=WORLD.season-2026;
-  for(const [id,name,pos,age,nat,number,rank,cn] of EXPANSION_ROSTERS[club.en]){
-    const key=squadNameKey(name), keys=[key];
-    if(nat==="中国") keys.push(key.split(" ").reverse().join(" "));
-    // 博尔顿的 Ben Davies 与热刺同名后卫、维尔港的 Liam Gordon 与苏格兰同名后卫分别是两人。
-    const tolerance=(id===257097 || id===474225)?1:2;
-    if(keys.some(k=>registered.get(k)?.some(([base,gk])=>gk===(pos==="GK")&&(age==null||Math.abs(age-base)<=tolerance)))) continue;
+  for(const row of EXPANSION_ROSTERS[club.en]){
+    const [id,name,pos,age,nat,number,rank]=row;
     const currentAge=(age??18)+elapsed;
     if(elapsed>0 && currentAge>=60) continue;
+    if(!registerRosterPlayer(registered,{name,pos,age,nat,squadSourceId:id}))continue;
     const lvl=clamp(club.rep+rank-2,8,95);
     const p=makePlayer(lvl,pos,currentAge,club.id,{nat});
-    p.name=name;p.cn=cn||REAL_NAME_CN[name]?.[0]||name;
+    p.name=name;p.cn=expansionPlayerName(row);
     p.first="";p.last=p.cn;p.realData=true;p.squadSourceId=id;
     if(age==null) p.estimatedAge=true;
     p.pos2=[];p.num=number||null;
     p.wage=calcWage(p,club.rep);p.value=calcValue(p);
     WORLD.players[p.id]=p;club.squad.push(p.id);
-    if(!registered.has(key))registered.set(key,[]);
-    registered.get(key).push([age??18,pos==="GK"]);
   }
   // 多年后的旧档可能只剩少数仍在役球员，新队按既有青训/替补深度规则补员。
   if(club.squad.length<16 || !club.squad.some(id=>P(id).pos==="GK")) topUpSquad(club);
 }
 
-function genSquad(club,useRealRoster=true){
-  const realRoster=useRealRoster && REAL_ROSTERS[club.en];
+function genSquad(club,registered){
+  const realRoster=registered&&REAL_ROSTERS[club.en];
   if(realRoster){
-    if(!WORLD._realSeen) WORLD._realSeen = new Set(); // 真实球员去重（同一球员只保留首次出现的球队）
     const ids=[];
     realRoster.forEach(row=>{
-      const name = row[0];
-      if(WORLD._realSeen.has(name)) return; // 跳过重复球员
-      WORLD._realSeen.add(name);
+      const entry=originalRosterEntry(row,club.en);
+      if(!entry||!registerRosterPlayer(registered,entry))return;
       const p=makeRealPlayer(row,club.id);
       WORLD.players[p.id]=p;
       ids.push(p.id);
@@ -6486,7 +6645,7 @@ function expandLegacyLeagues(){
           const c=createLeagueClub(row,ni,ti);
           WORLD.clubs.push(c); present.add(c.en); needed--;
           if(EXPANSION_ROSTERS[c.en]) genExpansionSquad(c,registered);
-          else genSquad(c,false);
+          else genSquad(c);
           assignCaptain(c); genManager(c);
           c.tactic.formation=pick(AI_FORMS); c.tactic.fmtV2=1;
           autoPickLineup(c); ensureNumbers(c);
@@ -6500,7 +6659,7 @@ function newWorld(seed, userClubEn){
   resetMatchSession(true);
   seedRng(seed); PID=1;
   WORLD={
-    ver:2, finV3:1, expandedLeagues2026:true, pid:0, seed, season:2026, day:0, date:null,
+    ver:2, finV3:1, expandedLeagues2026:true, realRosterRatingsV2:true, pid:0, seed, season:2026, day:0, date:null,
     players:{}, clubs:[], leagues:[], cups:[], euro:null, euroQual:null,
     userClub:0, news:[], inbox:[], transferLog:[], history:[],
     freeAgents:[], scoutReports:[], shortlist:[], worldNews:[],
@@ -6512,8 +6671,8 @@ function newWorld(seed, userClubEn){
   CLUB_DATA.forEach((nat,ni)=>nat.forEach((tierArr,ti)=>tierArr.forEach(row=>rows.push([row,ni,ti]))));
   EURO_CLUBS.forEach(row=>rows.push([row,EURO_NATION,0]));
   rows.forEach(([row,ni,ti])=>WORLD.clubs.push(createLeagueClub(row,ni,ti)));
-  WORLD.clubs.filter(c=>!EXPANSION_ROSTERS[c.en]).forEach(c=>genSquad(c));
-  const registered=registeredSquadPlayers();
+  const registered=new Map();
+  WORLD.clubs.filter(c=>!EXPANSION_ROSTERS[c.en]).forEach(c=>genSquad(c,registered));
   WORLD.clubs.filter(c=>EXPANSION_ROSTERS[c.en]).forEach(c=>genExpansionSquad(c,registered));
   WORLD.clubs.forEach(c=>assignCaptain(c));
   WORLD.clubs.forEach(c=>genManager(c));
@@ -8086,7 +8245,7 @@ function addEvent(M,type,text,cls){
   const e={t:Math.floor(M.t), half:M.half, type, text, cls:cls||type, score:[...M.score]};
   M.events.push(e); return e;
 }
-function nm(m){ return m.p.cn.split("·")[1]||m.p.cn; }
+function nm(m){ return shortPlayerName(m.p); }
 
 // ---------- 主循环：推进一个回合 ----------
 function stepMatch(M){
@@ -8738,8 +8897,8 @@ function migrateCareerHistory(){
 }
 function archivePlayerCareer(p,reason="退役"){
   const retired=WORLD.retiredCareers||(WORLD.retiredCareers={});
-  const {id,cn,name,nat,pos,age,legend,academyClubId,createdAbs,careerApps,careerGoals,intlStats,honors,careerMatches,careerEvents,careerLegacy}=p;
-  retired[id]={id,cn,name,nat,pos,age,legend,academyClubId,createdAbs,careerApps,careerGoals,intlStats,honors,careerMatches,careerEvents,careerLegacy,
+  const {id,cn,name,nat,pos,age,legend,realData,squadSourceId,rosterName,academyClubId,createdAbs,careerApps,careerGoals,intlStats,honors,careerMatches,careerEvents,careerLegacy}=p;
+  retired[id]={id,cn,name,nat,pos,age,legend,realData,squadSourceId,rosterName,academyClubId,createdAbs,careerApps,careerGoals,intlStats,honors,careerMatches,careerEvents,careerLegacy,
     retired:true,retiredAt:{s:WORLD.season,d:WORLD.day,team:p.clubId,reason}};
 }
 function removeInactivePlayer(p){
@@ -11252,7 +11411,28 @@ const LEGEND_HOMONYMS=new Map([
 ]);
 const HISTORICAL_LEGEND_BY_NAME=new Map(LEGENDS.map(row=>[row[0],row]));
 const legendSearchKey=name=>String(name??"").normalize("NFD").replace(/[^\p{L}\p{N}]/gu,"").toLowerCase();
+const STAR_TRANSLATION_ALIASES=new Map();
+for(const row of STAR_REBIRTH){
+  const [name,cn,nat]=row, ref=REAL_NAME_CN[name];
+  if(ref?.[1]===nat&&ref[0]!==cn){
+    STAR_TRANSLATION_ALIASES.set(name,cn);
+    row[1]=ref[0];
+  }
+}
 const STAR_REBIRTH_BY_NAME=new Map(STAR_REBIRTH.map(row=>[legendSearchKey(row[0]),row]));
+function playerNameMatches(p,query){
+  if([p.cn,p.name,p.rosterName].some(name=>name&&legendSearchKey(name).includes(query)))return true;
+  const star=starRebirthRecord(p), alias=star&&STAR_TRANSLATION_ALIASES.get(star[0]);
+  return !!alias&&legendSearchKey(alias).includes(query);
+}
+function shortPlayerName(p){
+  return p.cn.slice(p.cn.indexOf("·")+1);
+}
+function playerOriginalNameHTML(p,compact=false){
+  const name=p.rosterName||p.name;
+  if(!name||name===p.cn)return "";
+  return compact?`<div class="hint en-sub" style="font-size:10.5px">${esc(name)}</div>`:`<div class="hint">${esc(name)}</div>`;
+}
 function starRebirthRecord(p){
   if(!p.realData&&!p.legend)return null;
   const row=STAR_REBIRTH_BY_NAME.get(legendSearchKey(p.name||""));
@@ -11282,31 +11462,46 @@ function legacyGeneratedChineseName(p){
 }
 function migratePlayerNames(){
   const correctedNames=new Map();
-  for(const p of Object.values(WORLD.players)){
-    if(!p.legend){
-      const cn=legacyGeneratedChineseName(p);
-      if(cn){ correctedNames.set(p.id,p.cn); p.cn=cn; }
-      continue;
+  const archived=WORLD.retiredCareers||{};
+  for(const p of [...Object.values(WORLD.players),...Object.values(archived)]){
+    const previous=p.cn, corrected=p.legend&&(LEGEND_NAME_ALIASES.get(p.name)||legacyHistoricalNamesake(p));
+    if(corrected){
+      const [name,cn]=corrected;
+      p.name=name;
+      p.cn=cn;
+      const parts=cn.split("·");
+      p.first=parts.length>1?parts[0]:"";
+      // last 在跨季后用于上季数据，已有统计时不能用姓氏覆盖。
+      if(typeof p.last==="string")p.last=parts.at(-1);
+    }else if(!p.legend){
+      p.cn=legacyGeneratedChineseName(p)||p.cn;
     }
-    const corrected=LEGEND_NAME_ALIASES.get(p.name)||legacyHistoricalNamesake(p);
-    if(!corrected)continue;
-    const [name,cn]=corrected;
-    if(p.cn!==cn)correctedNames.set(p.id,p.cn);
-    p.name=name;
-    p.cn=cn;
-    const parts=cn.split("·");
-    p.first=parts.length>1?parts[0]:"";
-    // last 在跨季后用于上季数据，已有统计时不能用姓氏覆盖。
-    if(typeof p.last==="string")p.last=parts.at(-1);
+    const row=EXPANSION_ROSTER_BY_ID.get(p.squadSourceId);
+    if(row?.[1]===p.name){
+      const oldName=row[7]||REAL_NAME_CN[p.name]?.[0]||p.name;
+      if(p.cn===oldName||p.cn===p.name)p.cn=expansionPlayerName(row);
+    }
+    const star=starRebirthRecord(p);
+    if(star&&p.cn===STAR_TRANSLATION_ALIASES.get(star[0]))p.cn=star[1];
+    if(!p.rosterName&&p.realData){
+      const club=C(ownerOf(p))?.en;
+      const profile=VERIFIED_ROSTER_PROFILES[club]?.[p.name];
+      if(profile&&REAL_ROSTERS[club]?.some(row=>row[0]===p.name&&row[1]===p.pos&&row[3]===p.age-(WORLD.season-2026)))p.rosterName=profile.name;
+    }
+    if(p.cn!==previous)correctedNames.set(p.id,[previous,p.cn]);
   }
   if(!correctedNames.size)return;
   const fixLabel=(row,id,key)=>{
-    if(correctedNames.has(id)&&row[key]===correctedNames.get(id))row[key]=P(id).cn;
+    const entry=correctedNames.get(id);
+    if(entry&&row[key]===entry[0])row[key]=entry[1];
   };
   for(const row of WORLD.transferLog)fixLabel(row,row.pid,"name");
   for(const c of WORLD.clubs){
     for(const row of c.developmentReview?.rows||[])fixLabel(row,row.id,"name");
     for(const row of c.finance.payables||[])fixLabel(row,row.pid,"name");
+  }
+  for(const award of WORLD.awardResults||[]){
+    for(const row of award.winners)fixLabel(row,row.pid,"name");
   }
   for(const season of WORLD.history){
     for(const rows of [season.topScorers,season.topRated,season.topAssists]){
@@ -13937,7 +14132,7 @@ function vSquad(v){
   card.appendChild(makeTable([
     {h:"",k:"st",nos:true,cls:"ctr",r:p=>inXI(p.id)?'<span class="tag t-ok">首发</span>':inSub(p.id)?'<span class="tag t-i">替补</span>':''},
     {h:"#",k:"num",cls:"num",mh:true,v:p=>p.num||999,r:p=>`<span class="hint" style="font-variant-numeric:tabular-nums">${p.num||"-"}</span>`},
-    {h:"姓名",k:"n",v:p=>p.cn,r:p=>`<b>${esc(p.cn)}</b>${p.loan?' <span class="tag t-i">租</span>':''}${p.wantsLoan?' <span class="tag t-w">想外租</span>':''}${c.captain===p.id?' <span class="tag t-ok">队长</span>':c.viceCaptain===p.id?' <span class="tag t-i">副队长</span>':''}<div class="hint en-sub" style="font-size:10.5px">${esc(p.name)}</div>${academyBadge(p,c.id)}`},
+    {h:"姓名",k:"n",v:p=>p.cn,r:p=>`<b>${esc(p.cn)}</b>${p.loan?' <span class="tag t-i">租</span>':''}${p.wantsLoan?' <span class="tag t-w">想外租</span>':''}${c.captain===p.id?' <span class="tag t-ok">队长</span>':c.viceCaptain===p.id?' <span class="tag t-i">副队长</span>':''}${playerOriginalNameHTML(p,true)}${academyBadge(p,c.id)}`},
     {h:"位置",k:"pos",v:p=>POSITIONS.indexOf(p.pos),r:p=>`<span class="tag t-${POS_GRP[p.pos]}">${POS_CN[p.pos]}</span>${p.pos2.length?`<span class="hint pos2" style="font-size:10.5px"> ${p.pos2.map(x=>POS_CN[x]).join("/")}</span>`:""}`},
     {h:"年龄",k:"age",cls:"num",mh:true,v:p=>p.age,r:p=>p.age},
     {h:"能力",k:"ca",cls:"num",v:p=>p.ca,r:p=>`<b style="color:${caColor(p.ca)}">${ovr(p)}</b>`},
@@ -13963,7 +14158,7 @@ function vSquad(v){
     const lc=el("div","card");
     lc.innerHTML=`<h3>外租中（${lo.length}）<span class="hint" style="font-weight:400">不占阵容名额 · 转会窗内可在档案里召回</span></h3>`;
     lc.appendChild(makeTable([
-      {h:"姓名",k:"n",v:p=>p.cn,r:p=>`<b>${esc(p.cn)}</b><div class="hint en-sub" style="font-size:10.5px">${esc(p.name)}</div>${academyBadge(p,c.id)}`},
+      {h:"姓名",k:"n",v:p=>p.cn,r:p=>`<b>${esc(p.cn)}</b>${playerOriginalNameHTML(p,true)}${academyBadge(p,c.id)}`},
       {h:"租往",k:"c",v:p=>C(p.clubId).cn,r:p=>crestHTML(C(p.clubId))+esc(C(p.clubId).short)+` <span class="tag t-n">${LGS(C(p.clubId))}</span>`},
       {h:"位置",k:"pos",v:p=>POSITIONS.indexOf(p.pos),r:p=>`<span class="tag t-${POS_GRP[p.pos]}">${POS_CN[p.pos]}</span>`},
       {h:"年龄",k:"age",cls:"num",mh:true,v:p=>p.age,r:p=>p.age},
@@ -14006,7 +14201,7 @@ function showPlayer(pid){
     <div class="pcol-side">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
         ${club?crestHTML(club,34):'<span class="crest" style="width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#1c2530,#2a3542);border:1px solid #7a8a99;display:inline-flex;align-items:center;justify-content:center;overflow:hidden"><svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="15" fill="#141a21" stroke="#c9a227" stroke-width="1.2"/><circle cx="17" cy="12.5" r="4.2" fill="#c9a227"/><path d="M9 28c1.2-5 4.4-7.5 8-7.5s6.8 2.5 8 7.5" fill="#c9a227"/><circle cx="17" cy="17" r="2.6" fill="none" stroke="#8a9aa8" stroke-width="0.8" opacity="0.6"/></svg></span>'}
-        <div><b style="font-size:15px">${esc(p.cn)}</b>${p.legend&&(own||know>=95)?' <span class="tag" style="background:#6b4e00;color:#ffd24a">传奇之种</span>':''}<div class="hint">${esc(p.name)}</div>${academyBadge(p,WORLD.needJob?null:WORLD.userClub)}</div>
+        <div><b style="font-size:15px">${esc(p.cn)}</b>${p.legend&&(own||know>=95)?' <span class="tag" style="background:#6b4e00;color:#ffd24a">传奇之种</span>':''}${playerOriginalNameHTML(p)}${academyBadge(p,WORLD.needJob?null:WORLD.userClub)}</div>
       </div>
       ${p.playstyles&&p.playstyles.length?`<div style="margin:0 0 10px;padding:8px;background:var(--bg3);border-radius:8px;border:1px solid #232d38">
         <div class="hint" style="margin-bottom:5px;font-size:11px">🏅 球员徽章</div>
@@ -14539,7 +14734,7 @@ function vTactics(v){
     const gap=Math.min(100,...slots.filter((q,j)=>j!==i&&Math.abs(q[1]-s[1])<=6).map(q=>Math.abs(q[2]-s[2])));
     d.style.width=`min(80px,calc(${Math.max(12,gap)}% - 4px))`;
     if(p)d.title=`${p.cn} · 本职${POS_CN[p.pos]} · 位置适配 ${Math.round(posFit(p,s[0])*100)}% · 位置属性保留 ${+(positionEffect(p,s[0])*100).toFixed(1)}%`;
-    d.innerHTML=`<div class="p">${POS_CN[s[0]]}</div><div class="n">${p?esc(p.cn.split("·").pop()):"—"}</div>
+    d.innerHTML=`<div class="p">${POS_CN[s[0]]}</div><div class="n">${p?esc(shortPlayerName(p)):"—"}</div>
       <div class="fs">${p?(p.injury>0?"伤停 · 临时补位":p.susp>0?"停赛 · 临时补位":ovr(p)+"·"+Math.round(p.condition)+"% "):""}</div>${p&&posFit(p,s[0])<0.9?`<div class="fs" style="color:#ffd24a">客串 ${Math.round(posFit(p,s[0])*100)}%</div>`:''}`;
     d.onclick=()=>{
       if(SELSLOT!=null && SELSLOT!==i){
@@ -14617,7 +14812,7 @@ function vTactics(v){
   const bench=el("div","card"); bench.innerHTML=`<h3>替补席 <span class="hint" style="font-weight:400">${c.subs.length}/${BENCH_MAX} · 点 × 移出大名单 · 单场换人名额另计</span></h3>`;
   const bl=el("div"); bl.style.cssText="display:flex;flex-wrap:wrap;gap:6px";
   c.subs.forEach(id=>{ const p=P(id); if(!p)return;
-    const b=el("span","pill",`${POS_CN[p.pos]} ${esc(p.cn.split("·").pop())} <b style="color:${caColor(p.ca)}">${ovr(p)}</b> <span data-x="${id}" style="margin-left:4px;color:var(--dim2);padding:0 2px">×</span>`);
+    const b=el("span","pill",`${POS_CN[p.pos]} ${esc(shortPlayerName(p))} <b style="color:${caColor(p.ca)}">${ovr(p)}</b> <span data-x="${id}" style="margin-left:4px;color:var(--dim2);padding:0 2px">×</span>`);
     b.style.cursor="pointer";
     b.onclick=(ev)=>{ if(ev.target&&ev.target.dataset&&ev.target.dataset.x){ benchRemove(id); return; } showPlayer(id); };
     bl.appendChild(b); });
@@ -14973,7 +15168,8 @@ function vTransfer(v){
     if(TFILTER.minCa) pool=pool.filter(p=>ovr(p)>=TFILTER.minCa);
     pool=pool.filter(p=>p.age<=TFILTER.maxAge);
     if(TFILTER.maxFee) pool=pool.filter(p=>askingPrice(p)<=TFILTER.maxFee);
-    if(TFILTER.q) pool=pool.filter(p=>p.cn.includes(TFILTER.q)||p.name.toLowerCase().includes(TFILTER.q.toLowerCase()));
+    const query=legendSearchKey(TFILTER.q);
+    if(query)pool=pool.filter(p=>playerNameMatches(p,query));
     const total=pool.length;
     if(!SORT.k){SORT.k="ca";SORT.d=-1;}
     const columns=[
@@ -16122,7 +16318,7 @@ function vHistory(v){
   const archive=el("section","card",'<h3>退役球员</h3><div class="cheat-fields"><label for="retired-player-search">搜索退役球员<input id="retired-player-search" type="search" placeholder="中文名或英文名"></label></div><div class="hint" id="retired-player-count" aria-live="polite"></div><div class="cheat-results"></div>');
   const search=archive.querySelector("input"), list=archive.querySelector(".cheat-results"), count=archive.querySelector("#retired-player-count");
   search.oninput=()=>{
-    const query=legendSearchKey(search.value), found=retired.filter(p=>[p.cn,p.name].some(n=>legendSearchKey(n).includes(query))).reverse();
+    const query=legendSearchKey(search.value), found=retired.filter(p=>!query||playerNameMatches(p,query)).reverse();
     count.textContent=found.length>30?`前 30 名，共 ${found.length} 人，请缩小搜索范围`:found.length?`找到 ${found.length} 人`:"暂无符合条件的退役档案";
     list.replaceChildren();
     for(const p of found.slice(0,30)){
@@ -17311,6 +17507,320 @@ function appearanceCard(){
   }
   return card;
 }
+const RELEASE_NOTES=/* RELEASE_NOTES_START */
+[
+  {
+    "version": "20261130.2",
+    "notes": [
+      "在「其他 → 更新记录」查看当前版本和历次改动，网页与单文件离线版均可查看。",
+      "两位维蒂尼亚的档案使用各自的身高和体重，旧译名只关联对应球员。热那亚前锋的身体资料采用比赛官方名单。巴黎球员档案 · 尤文图斯比赛资料"
+    ]
+  },
+  {
+    "version": "20261130.1",
+    "notes": [
+      "真实名单的开档能力按名单总评校准。年龄衰退在开档后的培养过程中结算。首次读入旧档时，能复现旧版初始属性且尚未经培养的球员会自动补正。",
+      "统一现役球员与重生模板的译名，原名和旧译名仍可搜索。补录扩容球员姓名，无可靠中文姓名时在阵容与档案中显示原名。补录来源包括 Wikidata 的 Transfermarkt 球员 ID 对照和磐田喜悦官方名单。",
+      "开档名单判重优先使用来源 ID。巴黎和热那亚的两名维蒂尼亚分别保有自己的档案。巴黎圣日耳曼球员档案 · 意甲热那亚阵容"
+    ]
+  },
+  {
+    "version": "20261126.3",
+    "notes": [
+      "作弊台支持修改 15–60 岁范围内的球员年龄，也能按姓名刷新指定传奇之种。少年版会进入自由市场。现役原型与少年版互斥，随机生成的同名球员不会占用传奇名额。",
+      "球员档案新增「生涯」，可查看逐季出场、进球、国家队履历、转会和荣誉。租借期间的比赛记在实际效力球队。退役后可从「历史 → 退役球员」查阅。",
+      "各联赛独立评奖，主要杯赛使用本届比赛数据。最佳门将和最佳阵容按实际出场位置评选。世界年度奖使用赛事强度权重，出场超过 34 场时折算累计贡献。历届结果可按赛季和赛事查阅，国家队冠军教练卸任后仍有档案。",
+      "旧档依据已保存的获奖结果补记个人荣誉，更新前缺少的逐季明细按可核实数据展示。规则及两季跨季复测见执行规范。"
+    ]
+  },
+  {
+    "version": "20261119.2",
+    "notes": [
+      "在「俱乐部 → 更改队名」可修改当前执教球队的名称和简称，也可恢复原名。改名随存档保存。"
+    ]
+  },
+  {
+    "version": "20261119.1",
+    "notes": [
+      "全部比赛结束后停在赛后次日。可先查看比分、积分榜和球员数据，再点击「进入新赛季」。跨季时，设施升级和球场扩建按跳过的休赛期日期继续施工。",
+      "国家队页显示本俱乐部外租球员。征召页可按姓名搜索同国籍球员，并显示租借去向及母队。"
+    ]
+  },
+  {
+    "version": "20261118.1",
+    "notes": [
+      "英冠、英甲、英乙和英议联按 2026/27 赛季各设 24 支球队，每队 46 场。其他原为奇数的低级联赛补入真实俱乐部。旧存档保留当季赛程，赛季交接完成升降级后扩容。",
+      "本轮新增的 31 家俱乐部均收录真实一线队球员和队徽。逐队资料来源列出 847 条名单记录。开档时已在原球队登记的真人保留原归属，新增球员的能力与潜力按游戏规则估算。",
+      "临场点「换人 / 调位」，依次点要换下的球员、准备移位的场上队友、要换上的替补，再确认。只交换两名场上球员的位置不占换人名额或窗口。战术页可设默认助教模式，比赛中也可切换「助教全管」「只补伤员」「全手动」。",
+      "比赛日批量结算时显示已完成场数和当前阶段。"
+    ]
+  },
+  {
+    "version": "20261117.1",
+    "notes": [
+      "青训学院、阵容及球员档案按培养俱乐部显示青训标记，传奇球员也适用。可从旧存档追溯的青训出处会在读档时补齐，资料不足时显示「青训出处不详」。"
+    ]
+  },
+  {
+    "version": "20261116.3",
+    "notes": [
+      "安卓下拉菜单统一使用随游戏黑白主题配色的页内选项面板，修复系统菜单浅底白字的问题。原有选项、默认值和选择效果照常使用。"
+    ]
+  },
+  {
+    "version": "20261116.2",
+    "notes": [
+      "夺冠时增加俱乐部声望，上限100。世冠联赛 +10、欧冠 +8、世俱杯 +7、欧联和南美解放者杯 +5、亚冠和国内顶级联赛 +4、欧协联和中北美冠军联赛及国内杯 +3、欧洲超级杯和国内第二级联赛 +2、其余低级别联赛 +1。球员评估转会和租借时还会参考本季及上季最重要的一项冠军。旧档已有冠军计入近期引援评估，俱乐部基础声望从新版结算的冠军起增加。"
+    ]
+  },
+  {
+    "version": "20261116.1",
+    "notes": [
+      "球员评估转会或租借意愿时，计入俱乐部本季和上季的欧冠、世冠联赛、世俱杯冠军。成绩从现有存档读取。"
+    ]
+  },
+  {
+    "version": "20261115.1",
+    "notes": [
+      "修正随机生成的中国球员姓名，按姓在前、名在后显示，例如「凯·郭」改为「郭凯」。继续旧档或导入旧档时自动修正，保留真实球员、自定义姓名和生涯记录。"
+    ]
+  },
+  {
+    "version": "20261114.2",
+    "notes": [
+      "核对「传奇之种」球员姓名。修正「邵庚一」「李玮峰」，合并菲戈、劳尔等人的重复条目，区分同名的现役球员与历史传奇。两条身份待核实的候选暂停生成。读入旧档时更正可确认的姓名，保留已生成球员和生涯数据。"
+    ]
+  },
+  {
+    "version": "20261114.1",
+    "notes": [
+      "新增「其他 → 作弊台」，按存档开启，可注资、放宽下季工资限制、指定单笔引援的成交价、编辑球员能力及合同。首次修改前在当前浏览器保留备份，可从作弊台恢复。转会分成按英镑取整，修正潜力已满时仍可能收到上调消息、重伤时潜力反升的问题。"
+    ]
+  },
+  {
+    "version": "20261110.3",
+    "notes": [
+      "iPhone/iPad 主屏幕版导出改用系统“储存到文件”，不再跨窗口打开临时链接；系统不接受 JSON 分享时使用同正文 TXT 兼容存档，三个导入入口均可直接读取。存档页显示当前游戏版本，便于确认旧页面是否更新。详见 iPhone主屏幕导出修复说明。"
+    ]
+  },
+  {
+    "version": "20261110.2",
+    "notes": [
+      "中国队在声望达到15且未执教国家队时，每次赛季交接额外有50%的独立邀请机会；提高发展良好球员的年度潜力上调概率，让同季多人变化更常见，保留原有下调及观察保护。包含此前存档导出兼容修复。详见 邀请与潜力优化说明 与 存档导出修复说明。"
+    ]
+  },
+  {
+    "version": "20261108.1",
+    "notes": [
+      "传奇球员不再受年龄成长硬上限限制，超过同龄参考水平后平滑减速，正常训练和出场仍可继续兑现潜力；保留潜力与单项20上限。现有存档直接适用，读档不补涨、不重置培养进度。详见 传奇连续成长修复说明。"
+    ]
+  },
+  {
+    "version": "20261107.1",
+    "notes": [
+      "保留现有年度潜力升降规则，新增赛季交接的逐人评估汇总，可在训练和青训页查看，包含外租球员；俱乐部替补由7人增至9人，国家队替补最多15人、征召上限26人。同步自动排阵、预设、临场与存档校验，旧档及已锁定赛事名单保留。详见 年度潜力与替补扩容说明。"
+    ]
+  },
+  {
+    "version": "20261106.1",
+    "notes": [
+      "博斯曼条件下新增“免签预签，下季加盟 / 付费转会，本窗立即加盟”选择；玩家可出售、解约或外租最后一名位置球员，球员档案新增“安排首发位置”，支持任意位置客串并显示适配和比赛属性折扣。保留全队16人底线，兼容现有存档。详见 转会与客串位置修复说明。"
+    ]
+  },
+  {
+    "version": "20261102.1",
+    "notes": [
+      "参考《足球经理》补齐首次访问的桌面安装提示、安装清单与图标，提供各平台安装步骤；改进完整离线版下载进度、失败重试与再次点击保存入口。启动页提前缓存网页入口，进入游戏后准备全部离线资源，存档页可手动重试。沿用现有存档。详见 安装与离线下载修复说明。"
+    ]
+  },
+  {
+    "version": "20261031.1",
+    "notes": [
+      "合并大存档读档内存优化与阵容减薪解套修复。流式解压及逐项解析，避免跨线程复制完整世界，完成任务后释放后台线程；玩家阵容18人作为建议线、主动离队至少保留16人，保留2名门将及位置覆盖，不足18人可低薪免签至本季末。本季工资仍须付得起，不增加下季工资承诺。保留旧存档格式、校验和损坏副本回退。详见 大存档读档修复说明 与 阵容减薪解套修复说明。"
+    ]
+  },
+  {
+    "version": "20261030.2",
+    "notes": [
+      "修复传奇及普通球员核心属性满值后成长停滞的问题；原训练池无法提升时继续培养其他计入能力值的属性，沿用现有存档。详见 成长停滞修复说明。"
+    ]
+  },
+  {
+    "version": "20261030.1",
+    "notes": [
+      "外租球员不再占用30人引援名额，保留预签球员的名额预留；兼容现有旧存档。详见 外租名额修复说明。"
+    ]
+  },
+  {
+    "version": "20261029.1",
+    "notes": [
+      "修复大存档下滚动卡顿与点击无响应；浏览、筛选和排序不再反复保存，存档校验和压缩移入后台，减少重复复制；优化转会长列表。保留旧存档、校验与损坏副本回退。详见 性能修复与旧档兼容说明。"
+    ]
+  },
+  {
+    "version": "20261027.1",
+    "notes": [
+      "补齐三套俱乐部战术预设，支持保存、改名、覆盖和一键切换；阵容页与战术页共用方案，保存阵型、首发、替补及战术指令。换阵型优先保留原首发和左右侧位置。兼容旧档，伤停仍只在比赛中临时补位。"
+    ]
+  },
+  {
+    "version": "20261025.2",
+    "notes": [
+      "修复旧制小联赛附加赛冠军同时落入降级区导致全球结算暂停的问题。保留已赛升级资格，旧制降级名单按积分榜顺延且名额不变；停在日历上限的已完赛旧档也可恢复结算。详见 旧档结算修复说明。"
+    ]
+  },
+  {
+    "version": "20261025.1",
+    "notes": [
+      "升降级按国家、级别和届次保存规则快照；修复资格、附加赛名额、相互战绩及异常赛季结算。旧档保留当前赛季签表和已赛结果，新结构从下一季启用。详见 联赛升降级分项规则修复说明。"
+    ]
+  },
+  {
+    "version": "20261024.3",
+    "notes": [
+      "按赛事和轮次区分加时、直接点球与排名晋级，修正意乙签表、点球提前结束、加时替补和国家队举办届次；新赛季补齐已确认的两回合赛制。沿用原存档，保留已赛结果和现有赛程。详见 杯赛分项规则修复说明。"
+    ]
+  },
+  {
+    "version": "20261024.2",
+    "notes": [
+      "补齐淘汰赛两个15分钟加时半场和补时；两回合按总比分判断，120分钟仍平局才点球。同步修复临场计时和比赛报告，保留旧存档已赛结果。详见 杯赛加时赛修复说明。"
+    ]
+  },
+  {
+    "version": "20261024.1",
+    "notes": [
+      "按上季排名、国内杯和卫冕资格分配洲际赛事；修复欧联名额截断、欧战冠军通道与重复资格顺延、世俱杯资格来源、冠军荣誉及积分榜提示。旧档当季赛程保留，下季采用新资格规则。详见 赛事资格修复说明。"
+    ]
+  },
+  {
+    "version": "20261023.5",
+    "notes": [
+      "补齐49支球队真实标识（含23支旧档球队），精修18支默认SVG；新增图片随本地缓存保存，保留自定义队徽和旧存档。详见 队徽更新说明。"
+    ]
+  },
+  {
+    "version": "20261023.4",
+    "notes": [
+      "进入主界面后后台保存全部队徽、国旗和网页入口；重复访问优先复用本地图片，更新时复用未变资源，缓存与旧存档隔离，多页面同步缓存进度。详见 手机与缓存验收说明。"
+    ]
+  },
+  {
+    "version": "20261023.2",
+    "notes": [
+      "网页图片按需加载和独立缓存，入口约13MB降至2.53MB；保留完整单文件离线版下载，沿用原存档格式与玩法。详见 打开速度优化说明。"
+    ]
+  },
+  {
+    "version": "20261023.1",
+    "notes": [
+      "修复三月新青训按全年场次计算出场的问题，首个不完整赛季保护潜力；普通球员24岁释放成长上限，提高23—29岁成长，取消24岁起自动削潜，年度停滞改按实际进步评估。兼容旧档，详见 青训与成长修复说明。"
+    ]
+  },
+  {
+    "version": "20261022.1",
+    "notes": [
+      "修复虚构事件邮件、常用首发被伤停补位覆盖、自定义培养效率、传奇成长与国家队属性展示；降低伤病风险及长伤占比，现金储备支持工资预算，比赛日分批结算，降级挂牌默认折叠；补齐 S1 封装存档的读取和校验，以及早期五国旧档的属性、联赛编号和跨赛季兼容。兼容旧存档，详见 玩家反馈修复说明。"
+    ]
+  },
+  {
+    "version": "20261021.2",
+    "notes": [
+      "修复白色主题下战术球场、积分榜本队高亮、普通消息、足坛快讯、状态标签及属性数值的可读性；同步改善黑色主题小字与按钮对比度，兼容现有存档。"
+    ]
+  },
+  {
+    "version": "20261021.1",
+    "notes": [
+      "球员搜索新增国籍筛选，可与位置、联赛、要价、能力、年龄及姓名组合使用；结果显示国籍，兼容现有存档。"
+    ]
+  },
+  {
+    "version": "20261020.3",
+    "notes": [
+      "完成全部 17 类赛事临场审计，修复双重执教的球队范围、下一场国家队停赛名单、临场面板暂停、换人/动画残留及同日比赛结算；兼容旧存档。详见 全赛事临场与双重执教修复说明。"
+    ]
+  },
+  {
+    "version": "20261020.2",
+    "notes": [
+      "世界杯、欧洲杯、亚洲杯、美洲杯及非洲杯接入正常日历和临场比赛，国家队征召、阵容、战术与俱乐部独立保存；兼容旧档已结算届次及待业执教。详见 国家队赛事修复说明。"
+    ]
+  },
+  {
+    "version": "20261020.1",
+    "notes": [
+      "亚冠、解放者杯、中北美冠军联赛、世俱杯及欧洲超级杯接入正常赛程，支持临场指挥、换人和战术调整；旧档已结算结果保留。详见 洲际赛事修复说明。"
+    ]
+  },
+  {
+    "version": "20261019.4",
+    "notes": [
+      "世冠联赛接入日历，小组赛和淘汰赛支持临场指挥、换人及战术调整；兼容旧版已结算结果和未举行旧档。详见 世冠修复说明。"
+    ]
+  },
+  {
+    "version": "20261019.3",
+    "notes": [
+      "完整修复夏窗、冬窗截止日新报价来不及交易；31 日先生成报价供处理，离开当天再关窗。详见 截止日修复说明。"
+    ]
+  },
+  {
+    "version": "20261019.2",
+    "notes": [
+      "二次同步遗漏的报价截止日、伤退换人、合同提醒、压缩回退、读取超时及收入预测修复；普通青训每批至少 80% 本国籍，兼容修复旧欧战决赛消息。详见 二次比对说明。"
+    ]
+  },
+  {
+    "version": "20261019.1",
+    "notes": [
+      "同步《足球经理》遗漏的赛季交接、转会、比赛资格、医疗、球探、排序分页及薪资展示等修复。详见 迁移说明。"
+    ]
+  },
+  {
+    "version": "20261018.4",
+    "notes": [
+      "iOS 主屏幕模式采用不透明黑色状态栏，页面按实际可视高度布局，恢复两排共 18 个导航入口。",
+      "在「其他 → 界面外观」和启动页可切换黑色、白色背景，游戏会记住选择。"
+    ]
+  },
+  {
+    "version": "20261018.3",
+    "notes": [
+      "调整 iPhone 主屏幕版的全屏高度换算，区分整页缩放和手势放大。"
+    ]
+  },
+  {
+    "version": "20261018.2",
+    "notes": [
+      "限制 Safari 异常的底部安全区，增加布局自检。"
+    ]
+  },
+  {
+    "version": "2026-10-18 iOS 主屏幕底栏修复",
+    "notes": [
+      "修复 iOS 主屏幕模式的底栏留白，调整底部安全区。"
+    ]
+  },
+  {
+    "version": "2026-10-18 v3 WebP 单文件版",
+    "notes": [
+      "首次发布《执掌绿茵》WebP 单文件版，支持手机两排导航和 JSON 存档导入导出。"
+    ]
+  }
+]
+/* RELEASE_NOTES_END */;
+function updateHistoryCard(){
+  const current=document.querySelector('meta[name="touchline-build"]')?.content;
+  const releases=RELEASE_NOTES.map(({version,notes})=>{
+    const active=version===current, date=version.match(/^(\d{4})(\d{2})(\d{2})\./);
+    return `<details class="update-release"${active?" open":""}>
+      <summary><strong>${esc(version)}</strong>${date?` <time class="hint" datetime="${date[1]}-${date[2]}-${date[3]}">${date[1]}-${date[2]}-${date[3]}</time>`:""}${active?' <span class="hint">当前版本</span>':""}</summary>
+      <ul>${notes.map(note=>`<li>${esc(note)}</li>`).join("")}</ul>
+    </details>`;
+  }).join("");
+  return el("section","card update-log",`<h3>更新记录</h3>${releases}`);
+}
 function vMore(v){
   v.appendChild(el("div","","<h1>其他</h1>"));
   v.appendChild(appearanceCard());
@@ -17322,6 +17832,7 @@ function vMore(v){
     grid.appendChild(entry);
   });
   v.appendChild(grid);
+  v.appendChild(updateHistoryCard());
 }
 
 const CHEAT_MAX_MONEY=1000000000, CHEAT_BACKUP_PREFIX="fmweb_cheat_backup_";
@@ -17496,8 +18007,8 @@ function vCheats(v){
   v.appendChild(players);
   const search=players.querySelector("#cheat-search"), results=players.querySelector(".cheat-results"), info=players.querySelector("#cheat-result-info");
   const update=()=>{
-    const query=search.value.trim().toLowerCase();
-    const pool=query?Object.values(WORLD.players).filter(p=>!p.retired&&[p.cn,p.name].some(name=>name?.toLowerCase().includes(query)))
+    const query=legendSearchKey(search.value);
+    const pool=query?Object.values(WORLD.players).filter(p=>!p.retired&&playerNameMatches(p,query))
       :[...c.squad,...(c.loanedOut||[])].map(P).filter(p=>p&&!p.retired);
     info.textContent=query?(pool.length>30?`前 30 名，共 ${pool.length} 名，请缩小搜索范围`:`找到 ${pool.length} 名球员`):"当前执教俱乐部的一线队与外租球员";
     results.replaceChildren();
@@ -17524,7 +18035,7 @@ function cheatLegendDialog(previousQuery=""){
     if(p.legend||!players.has(name))players.set(name,p);
   }
   const reborn=new Set((WORLD.rebornLegends||[]).map(legendNameKey));
-  const entries=[...LEGENDS,...STAR_REBIRTH].map(row=>({row, keys:[...row.slice(0,2),players.get(row[0])?.cn].map(legendSearchKey)}));
+  const entries=[...LEGENDS,...STAR_REBIRTH].map(row=>({row, keys:[...row.slice(0,2),players.get(row[0])?.cn,STAR_TRANSLATION_ALIASES.get(row[0])].map(legendSearchKey)}));
   for(const [alias,[name,cn]] of LEGEND_NAME_ALIASES){
     const entry=entries.find(({row})=>row[0]===name);
     if(entry)entry.keys.push(legendSearchKey(alias),legendSearchKey(cn));
@@ -18657,6 +19168,7 @@ function adoptCandidate(obj){
   if(!obj || !obj.clubs || !obj.leagues) throw new Error("bad");
   if(obj.ver!==2 || !obj.cups) throw new Error("oldver");
   WORLD=obj; delete WORLD._saveStamp;
+  migrateRealRosterRatings();
   migratePlayerNames();
   migrateAcademyClubs();
   migrateCareerHistory();

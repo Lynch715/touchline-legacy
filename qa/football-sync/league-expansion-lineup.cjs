@@ -96,7 +96,7 @@ function fresh() {
   c.tactic.formation = '4-2-3-1'; autoPickLineup(c);
   const game = () => createMatch(c.id, opp.id, {userSide:0, record:true, rules:{windows:3}});
   const M = game(), T = M.teams[0], left = T.men.find(m => m.pos === 'ML'), am = T.men.find(m => m.pos === 'AM');
-  const bench = T.bench.find(id => P(id).pos === 'AM');
+  const bench = T.bench.find(id => P(id).pos === 'AM' || P(id).pos2.includes('AM'));
   assert(bench);
   const homeLineup = [...c.lineup], original = [left.slot, am.slot];
   M.t = 61; left.cond = 42; am.mins = 61; am.goals = 1;

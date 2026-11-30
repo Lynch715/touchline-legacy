@@ -1,11 +1,31 @@
 // 完整离线版为源文件；网页版替换图片表示，并生成独立于存档的资源缓存。
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
 const root=path.resolve(__dirname,'..'),sourcePath=path.join(root,'执掌绿茵.html');
-const build='20261126.3';
-let source=fs.readFileSync(sourcePath,'utf8');
+const build='20261130.2';
+const original=fs.readFileSync(sourcePath,'utf8');
+const notesMarker=/\/\* RELEASE_NOTES_START \*\/[\s\S]*?\/\* RELEASE_NOTES_END \*\//;
+const sections=fs.readFileSync(path.join(root,'README.md'),'utf8').split(/^## /m);
+const releaseSection=sections.find(section=>/^发布内容\r?\n/.test(section));
+const releases=[];
+let current;
+for(const line of (releaseSection||'').split(/\r?\n/)){
+ const header=line.match(/^### (.+)$/), inline=line.match(/^- (\d{8}\.\d+)[：:]\s*(.+)$/);
+ if(header||inline){
+   current={version:(header||inline)[1],notes:[]};
+   releases.push(current);
+ }
+ const note=inline?.[2]||line.match(/^- (.+)$/)?.[1];
+ if(note&&current)current.notes.push(note.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/\`/g,''));
+}
+if(releases[0]?.version!==build||releases.some(r=>!r.notes.length)||new Set(releases.map(r=>r.version)).size!==releases.length){
+ throw Error('README 的发布内容缺失、重复，或与当前版本不符');
+}
+if(!notesMarker.test(original))throw Error('缺少更新记录标识');
+const releaseJSON=JSON.stringify(releases,null,2).replace(/</g,'\\u003c');
+let source=original.replace(notesMarker,()=> '/* RELEASE_NOTES_START */\n'+releaseJSON+'\n/* RELEASE_NOTES_END */');
 source=source.replace(/<meta name="touchline-build" content="[^"]*">/,'<meta name="touchline-build" content="'+build+'">');
 if(!source.includes('<meta name="touchline-build" content="'+build+'">'))throw Error('缺少游戏版本标识');
-if(source!==fs.readFileSync(sourcePath,'utf8'))fs.writeFileSync(sourcePath,source);
+if(source!==original)fs.writeFileSync(sourcePath,source);
 const out=path.join(root,'assets','images');fs.mkdirSync(out,{recursive:true});
 const seen=new Map(),files=[];
 let web=source.replace(/data:image\/([a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)/g,(uri,type,b64)=>{
