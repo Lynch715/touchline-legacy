@@ -37,9 +37,13 @@ let web=source.replace(/data:image\/([a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)/g
 web=web.replace('<meta name="touchline-distribution" content="standalone">','<meta name="touchline-distribution" content="web">');
 web=web.replace('<meta name="touchline-distribution" content="web">','<meta name="touchline-distribution" content="web">\n<meta name="touchline-standalone-bytes" content="'+Buffer.byteLength(source)+'">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="assets/pwa/icon-192.png">\n<link rel="icon" type="image/png" href="assets/pwa/icon-192.png">');
 if(!web.includes('content="web"'))throw Error('缺少发行形式标识');
+const notice = fs.existsSync(path.join(root, 'dadadagame-notice.js'));
+if (notice) {
+  web = web.replace('</head>', '<!-- DadadaGame player notice -->\n<script defer src="./dadadagame-notice.js"></script>\n</head>');
+}
 fs.writeFileSync(path.join(root,'index.html'),web);
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
-const appFiles=['manifest.webmanifest','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/icon-maskable-512.png'].map(file=>{const data=fs.readFileSync(path.join(root,file));return {path:file,bytes:data.length,sha256:sha(data)};});
+const appFiles=['manifest.webmanifest','assets/pwa/icon-192.png','assets/pwa/icon-512.png','assets/pwa/icon-maskable-512.png',...(notice ? ['dadadagame-notice.js'] : [])].map(file=>{const data=fs.readFileSync(path.join(root,file));return {path:file,bytes:data.length,sha256:sha(data)};});
 const worker=fs.readFileSync(path.join(__dirname,'resource-worker.js'),'utf8').replace('__BUILD__',build).replace('__WEB_SHA__',sha(web)).replace('__ASSETS__',JSON.stringify(files)).replace('__APP_FILES__',JSON.stringify(appFiles));
 fs.writeFileSync(path.join(root,'sw.js'),worker);
 const manifest={version:build,source:'执掌绿茵.html',sourceSha256:sha(source),sourceBytes:Buffer.byteLength(source),webBytes:Buffer.byteLength(web),sourceGzipBytes:zlib.gzipSync(source).length,webGzipBytes:zlib.gzipSync(web).length,images:files.length,imageBytes:files.reduce((n,f)=>n+f.bytes,0),files:[{path:'sw.js',bytes:Buffer.byteLength(worker),sha256:sha(worker)},{path:'index.html',bytes:Buffer.byteLength(web),sha256:sha(web)},{path:'执掌绿茵.html',bytes:Buffer.byteLength(source),sha256:sha(source)},...appFiles,...files]};

@@ -3,21 +3,21 @@
   "source": "执掌绿茵.html",
   "sourceSha256": "c732a58508238fce80b7ca280d5a605a4e1e9ae5f1e18324b8ddf50580886563",
   "sourceBytes": 15798883,
-  "webBytes": 2802145,
+  "webBytes": 2802232,
   "sourceGzipBytes": 10701519,
-  "webGzipBytes": 886364,
+  "webGzipBytes": 886426,
   "images": 1341,
   "imageBytes": 9766498,
   "files": [
     {
       "path": "sw.js",
-      "bytes": 199624,
-      "sha256": "6cfc00316574a831d787720f67504f2c82dc54876183f04cd3fc375046a3f0f1"
+      "bytes": 199745,
+      "sha256": "41c29f002d7e524b93a56612402dc8ea6e6c31f42de985736fe4cc9923add8b1"
     },
     {
       "path": "index.html",
-      "bytes": 2802145,
-      "sha256": "d8e65e6845e999feced62488e2ce35f39d57c0581a1b97bce4a1ab8ad260d974"
+      "bytes": 2802232,
+      "sha256": "4c546a37af90c42ed8eb40f2d795b3728525bd228f602fc81cb9eac3bc2e5d9a"
     },
     {
       "path": "执掌绿茵.html",
@@ -43,6 +43,11 @@
       "path": "assets/pwa/icon-maskable-512.png",
       "bytes": 18512,
       "sha256": "d4ac1e21de9e370bc281e426edfc7e4ae88ba020c2f783abbb2aa757429dc49d"
+    },
+    {
+      "path": "dadadagame-notice.js",
+      "bytes": 4706,
+      "sha256": "2f0df281182e13bc877fd7cb28cc5d11f9a15798e3ce06db62140da0959fbb2b"
     },
     {
       "path": "assets/images/0b544ee5e6d7a18cb95cb8fa.webp",
