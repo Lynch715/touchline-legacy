@@ -19,6 +19,20 @@ async function test(name,fn){try{await fn();results.push({name,pass:true});conso
  });
  const raw=fs.readFileSync(path.resolve(__dirname,'../../output/player-feedback-20261022/release/线上原存档备份.json'),'utf8');
  let stores;const reset=()=>{stores=[new Map(),new Map(),new Map()];global.idbGet=async k=>stores[0].get(k)||null;global.idbSet=async(k,v)=>stores[0].set(k,v);global.cacheGet=async k=>stores[1].get(k)||null;global.cacheSet=async(k,v)=>stores[1].set(k,v);global.localStorage={getItem:k=>stores[2].get(k)||null,setItem:(k,v)=>stores[2].set(k,v)};SAVE_PAUSED=false;};
+ await test('冷启动三层相同正文只展开一次，损坏正文不会被接管',async()=>{
+  reset();WORLD=null;
+  const good='Z0:'+raw;
+  stores[0].set(SAVEKEY,good);stores[1].set(SAVEKEY,good);stores[2].set(SAVEKEY,good);
+  const run=global.runSaveTask,decode=global.processSaveTask,modes=[];
+  global.runSaveTask=()=>{throw Error('冷启动同一正文不需要候选 Worker');};
+  global.processSaveTask=task=>{modes.push(task.mode);return decode(task);};
+  try{
+   const record=await readSaveRecord('adopt');
+   assert(record?.prepared);assert.deepEqual(modes,['adopt']);assert.equal(WORLD,null);
+   stores.forEach(tier=>tier.set(SAVEKEY,'Z0:{}'));
+   assert.equal(await readSaveRecord('adopt'),null);assert.equal(WORLD,null);
+  }finally{global.runSaveTask=run;global.processSaveTask=decode;}
+ });
  await test('三份不同代次只在候选阶段返回小索引，最终采用最新有效副本',async()=>{
   reset();const w=JSON.parse(raw);const payload=at=>'S1:'+JSON.stringify({at,season:w.season,day:w.day,checksum:hashStr('Z0:'+raw)})+'\nZ0:'+raw;
   stores[0].set(SAVEKEY,payload(100));stores[1].set(SAVEKEY,payload(300));stores[2].set(SAVEKEY,payload(200));

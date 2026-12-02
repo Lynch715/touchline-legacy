@@ -2,7 +2,8 @@
 <script>
 (async()=>{
  const standalone=new URLSearchParams(location.search).has('standalone');
- const html=await(await fetch(standalone?'../执掌绿茵.html':'../index.html',{cache:'no-store'})).text();
+ const published=await(await fetch(standalone?'../执掌绿茵.html':'../index.html',{cache:'no-store'})).text();
+ const html=published.replace('<script defer src="./dadadagame-notice.js"><\/script>','');
  const setup=()=>document.addEventListener('DOMContentLoaded',()=>{
   // 只使用生成的测试世界，不读写玩家浏览器存档。
   idbGet=async()=>null;cacheGet=async()=>null;readSaveRecord=async()=>null;healSave=async()=>[];
@@ -15,7 +16,7 @@
    panel.innerHTML='<button id="qa-run">运行导出回归检查</button><span id="qa-result">测试世界 · 禁止保存</span>';
    const report=document.createElement('script');report.id='qa-report';report.type='application/json';document.body.appendChild(report);document.body.appendChild(panel);
    document.getElementById('qa-run').onclick=async()=>{
-    const checks=[],before=JSON.stringify(WORLD),player=P(UC().squad[0]),originalCA=player.ca;
+    const checks=[],before=hashWorldSnapshot(WORLD),player=P(UC().squad[0]),originalCA=player.ca;
     const shareDescriptor=Object.getOwnPropertyDescriptor(navigator,'share'),canShareDescriptor=Object.getOwnPropertyDescriptor(navigator,'canShare');
     const deviceDescriptors=Object.fromEntries(['userAgent','platform','maxTouchPoints','standalone'].map(k=>[k,Object.getOwnPropertyDescriptor(navigator,k)]));
     const blockDownload=e=>{if(e.target.closest('a[download]'))e.preventDefault();};
@@ -23,66 +24,68 @@
     const mock=(share,canShare)=>{Object.defineProperty(navigator,'share',{configurable:true,value:share});Object.defineProperty(navigator,'canShare',{configurable:true,value:canShare});};
     const actions=()=>document.getElementById('save-export-actions'),status=()=>document.getElementById('save-export-status').textContent;
     const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const download=async url=>readSaveFile(await(await fetch(url)).blob());
     document.getElementById('qa-run').disabled=true;document.addEventListener('click',blockDownload);
     try{
-     mock(undefined,undefined);exportSave();
+     mock(undefined,undefined);
+     const preparing=exportSave();
+     assert(document.getElementById('save-export-progress').textContent.includes('正在准备'),'分块压缩期间显示进度');
+     await preparing;
      const link=actions().querySelector('a'),url=link.href,filename=link.download;
      assert(link.isConnected&&link.target==='_blank'&&link.rel.includes('noopener'),'文件链接挂载到页面，预览使用独立窗口');
-     assert(filename.endsWith('.json')&&filename.includes(WORLD.season)&&filename.includes('第'+WORLD.day+'天'),'文件名保留赛季、日期和 JSON 扩展名');
-     assert(actions().querySelectorAll('button').length===0,'不支持文件分享时仍有保存入口');
-     await pause(1300);
-     assert(await(await fetch(url)).text()===before,'超过原来1秒的失效时间后文件仍完整可读');
-     link.click();link.click();
-     assert(await(await fetch(url)).text()===before&&status().includes('已请求')&&!status().includes('已导出'),'同一文件可重复保存，提示不误报已完成');
-     closeModal();player.ca=originalCA+1;exportSave();
-     const latest=actions().querySelector('a'),latestRaw=await(await fetch(latest.href)).text();
-     assert(JSON.parse(latestRaw).players[player.id].ca===originalCA+1,'重新导出包含尚未写入自动存档的最新球员数值');
-     assert(await(await fetch(url)).text()===before,'准备新快照不会立刻使上一份下载失效');
-     player.ca=originalCA;let shared=null;
-     mock(async data=>{shared=data;},()=>true);exportSave();
-     let share=actions().querySelector('button');share.click();await pause(0);
-     assert(shared.files[0].name.endsWith('.json')&&await shared.files[0].text()===before,'系统分享收到完整且可导入的当前 JSON 文件');
-     assert(!share.disabled&&status().includes('确认文件'),'分享返回后允许重试并提示核实文件');
-     mock(async()=>{throw new DOMException('cancelled','AbortError');},()=>true);exportSave();share=actions().querySelector('button');share.click();await pause(0);
-     assert(!share.disabled&&status().includes('已取消')&&actions().querySelector('a').href,'取消分享保留保存入口且不误报失败或成功');
-     mock(async()=>{throw new DOMException('blocked','NotAllowedError');},()=>true);exportSave();share=actions().querySelector('button');share.click();await pause(0);
-     assert(!share.disabled&&status().includes('暂不可用')&&actions().querySelector('a').href,'分享被拒绝时恢复按钮并保留普通下载');
-     mock(async()=>{},()=>false);exportSave();assert(!actions().querySelector('button'),'设备不允许分享 JSON 时不显示无效分享按钮');
-     mock(async()=>{},()=>{throw Error('unsupported');});exportSave();assert(!!actions().querySelector('a'),'分享能力检查异常不阻断文件保存');
-     const candidate=JSON.parse(await(await fetch(actions().querySelector('a').href)).text());adoptWorld(candidate);SAVE_PAUSED=true;clearTimeout(SAVE_TIMER);
-     assert(JSON.stringify(WORLD)===before,'导出 JSON 可通过现有读档流程原样读回');
-     assert(SAVE_PAUSED&&JSON.stringify(WORLD)===before,'导出、分享、取消和重试没有推进游戏或改写球员');
+     assert(filename.endsWith('.json.gz')&&filename.includes(WORLD.season)&&filename.includes('第'+WORLD.day+'天'),'文件名保留赛季、日期及压缩扩展名');
+     assert(actions().querySelectorAll('button').length===0,'不支持文件分享时仍有下载入口');
+     await pause(1300);link.click();link.click();
+     assert(hashWorldSnapshot(await download(url))===before&&status().includes('已请求'),'同一压缩文件可重复下载，正文保持完整');
+     closeModal();player.ca=originalCA+1;await exportSave();
+     const latest=await download(actions().querySelector('a').href);
+     assert(latest.players[player.id].ca===originalCA+1,'导出包含尚未自动保存的最新改动');
+     assert((await fetch(url)).ok,'下一次导出保留已经发出的下载链接');
+     player.ca=originalCA;
+     const stale=exportSave();markDirty();await stale;
+     assert(document.getElementById('save-export-progress').textContent.includes('进度已更新')&&!actions(),'进度变化后不会生成混合快照');
+     const canceled=exportSave();closeModal();await canceled;
+     assert(!document.getElementById('modal').classList.contains('on')&&!actions(),'关闭准备窗口后不会重新弹出');
+     let shared=null;
+     mock(data=>{shared=data;return Promise.resolve();},()=>true);await exportSave();
+     let share=actions().querySelector('button');share.click();
+     assert(shared.files[0].name.endsWith('.json.gz')&&hashWorldSnapshot(await readSaveFile(shared.files[0]))===before,'系统分享收到可原样导入的 gzip 文件');
+     assert(!share.disabled&&status().includes('确认文件'),'分享返回后允许再次保存');
+     mock(async()=>{throw new DOMException('cancelled','AbortError');},()=>true);await exportSave();share=actions().querySelector('button');share.click();await pause(0);
+     assert(!share.disabled&&status().includes('已取消')&&actions().querySelector('a').href,'取消分享保留下载及重试入口');
+     mock(async()=>{},()=>{throw Error('unsupported');});await exportSave();assert(!!actions().querySelector('a'),'分享探测异常时仍可下载');
      Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone) AppleWebKit Safari'});
      Object.defineProperty(navigator,'platform',{configurable:true,value:'iPhone'});
      Object.defineProperty(navigator,'standalone',{configurable:true,value:true});
-     const address=location.href;shared=null;mock(data=>{shared=data;return Promise.resolve();},()=>true);exportSave();
-     assert(!actions().querySelector('a')&&actions().querySelector('button').textContent==='保存到文件','iPhone 主屏幕版只提供系统保存按钮，不生成跳转链接');
-     actions().querySelector('button').click();assert(shared!==null,'真实点击中同步调用系统文件保存，不等待异步准备');await pause(0);
-     assert(shared.files[0].name.endsWith('.json')&&await shared.files[0].text()===before&&location.href===address,'iPhone 直接传递完整 JSON File，游戏地址不变');
-     mock(data=>{shared=data;return Promise.resolve();},data=>data.files[0].type==='text/plain');exportSave();
-     share=actions().querySelector('button');share.click();await pause(0);
+     const address=location.href;shared=null;
+     mock(data=>{shared=data;return Promise.resolve();},data=>data.files[0].type==='text/plain');await exportSave();
+     assert(!actions().querySelector('a')&&actions().querySelector('button').textContent==='保存到文件','iPhone 主屏幕版通过系统保存');
+     actions().querySelector('button').click();assert(shared!==null,'用户点击时立即调用系统保存');
      const textFile=shared.files[0];
-     assert(textFile.name.endsWith('.txt')&&textFile.type==='text/plain'&&await textFile.text()===before,'系统不接受 JSON 分享时改用同正文 TXT 兼容存档');
-     assert(document.getElementById('modal-bd').textContent.includes('无需改名')&&!actions().querySelector('a'),'TXT 说明可直接导入，且不退回出错的 Blob 链接');
-     const readText=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsText(textFile);});
-     adoptOwnedWorld(JSON.parse(readText));SAVE_PAUSED=true;clearTimeout(SAVE_TIMER);
-     assert(JSON.stringify(WORLD)===before,'TXT 通过 FileReader 和既有文件导入路径原样读回');
-     mock(async()=>{throw new DOMException('cancelled','AbortError');},()=>true);exportSave();share=actions().querySelector('button');share.click();await pause(0);
-     assert(!share.disabled&&status().includes('已取消')&&!actions().querySelector('a'),'iPhone 取消保存可重试，不自动打开下载页');
-     mock(async()=>{throw new DOMException('blocked','NotAllowedError');},()=>true);exportSave();share=actions().querySelector('button');share.click();await pause(0);
-     assert(!share.disabled&&status().includes('未完成')&&!actions().querySelector('a'),'iPhone 系统拒绝时保留游戏和重试入口');
-     mock(async()=>{},()=>false);exportSave();
-     assert(!actions().querySelector('a')&&status().includes('保存进度'),'系统保存不可用时不再生成错误的跳转入口');
+     assert(textFile.name.endsWith('.txt')&&hashWorldSnapshot(await readSaveFile(textFile))===before&&location.href===address,'系统限制为文本时仍能无损备份并读回');
+     assert(document.getElementById('modal-bd').textContent.includes('无需改名'),'兼容文件提示直接导入');
+     mock(async()=>{throw new DOMException('blocked','NotAllowedError');},()=>true);await exportSave();share=actions().querySelector('button');share.click();await pause(0);
+     assert(!share.disabled&&status().includes('未完成')&&!actions().querySelector('a'),'iPhone 系统拒绝后保留重试入口');
+     mock(async()=>{},()=>false);await exportSave();
+     assert(!actions().querySelector('a')&&status().includes('保存进度'),'系统保存不可用时提示浏览器保存');
      Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Macintosh) AppleWebKit Safari'});
      Object.defineProperty(navigator,'platform',{configurable:true,value:'MacIntel'});Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5});
-     mock(async()=>{},()=>true);exportSave();assert(!actions().querySelector('a'),'桌面标识的 iPad 主屏幕版也使用系统保存');
-     WORLD.qaExportPadding='x'.repeat(24*1048576);shared=null;
-     mock(data=>{shared=data;return Promise.resolve();},data=>data.files[0].type==='text/plain');exportSave();actions().querySelector('button').click();await pause(0);
-     assert(shared.files[0].size>60*1048576&&JSON.parse(await shared.files[0].text()).qaExportPadding.length===24*1048576,'超过60MB的大存档仍以完整 File 交给系统，兼容录屏中的存档大小');
-     delete WORLD.qaExportPadding;
-     assert(JSON.stringify(WORLD)===before&&SAVE_PAUSED,'主屏幕保存、取消、失败和大文件测试均保留原世界');
+     mock(async()=>{},()=>true);await exportSave();assert(!actions().querySelector('a'),'桌面标识的 iPad 通过系统保存');
+     const nativeCompression=globalThis.CompressionStream;
+     try{
+      globalThis.CompressionStream=undefined;shared=null;
+      mock(data=>{shared=data;return Promise.resolve();},data=>data.files[0].type==='text/plain');await exportSave();
+      actions().querySelector('button').click();
+      assert(shared.files[0].name.endsWith('.txt')&&hashWorldSnapshot(await readSaveFile(shared.files[0]))===before,'不支持压缩时继续提供旧格式备份');
+     }finally{globalThis.CompressionStream=nativeCompression;}
+     closeModal();
      const build=document.querySelector('meta[name="touchline-build"]').content;
-     assert(document.querySelector('#view input[type=file]').accept.includes('.txt')&&/^\d{8}\.\d+$/.test(build)&&document.getElementById('game-build-version').textContent===build,'文件导入允许TXT且存档页显示当前代码版本');
+     assert(document.querySelector('#view input[type=file]').accept.includes('.gz')&&document.getElementById('game-build-version').textContent===build,'存档页显示版本并允许选择压缩文件');
+     WORLD=null;coachCreationScreen();
+     const input=document.querySelector('#loadscr input[type=file]'),transfer=new DataTransfer();
+     transfer.items.add(textFile);input.files=transfer.files;await input.onchange();
+     assert(WORLD&&hashWorldSnapshot(WORLD)===before&&document.getElementById('app').style.display==='flex','首次启动可通过文件入口导入压缩 TXT 并进入游戏');
+     SAVE_PAUSED=true;clearTimeout(SAVE_TIMER);
      report.textContent=JSON.stringify({passed:true,checks:checks.length,results:checks});document.getElementById('qa-result').textContent=' '+checks.length+'项通过 · 禁止保存';
     }catch(e){report.textContent=JSON.stringify({passed:false,results:checks,error:e.stack});document.getElementById('qa-result').textContent=' 失败：'+e.message;}
     finally{

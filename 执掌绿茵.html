@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="执掌绿茵">
 <meta name="touchline-distribution" content="standalone">
-<meta name="touchline-build" content="20261130.2">
+<meta name="touchline-build" content="20261202.1">
 
 
 
@@ -17053,15 +17053,37 @@ async function unzipSave(p){
   for(let i=0;i<s.length;i++) b[i]=s.charCodeAt(i)&255;
   return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(f))).text();
 }
+function byteStream(chunks){
+  return new ReadableStream({
+    async pull(controller){
+      const {value,done}=await chunks.next();
+      if(done)controller.close();else controller.enqueue(value);
+    },
+    cancel(){return chunks.return();}
+  });
+}
+async function* decodedSaveText(stream){
+  const reader=stream.getReader(),decoder=new TextDecoder();
+  try{
+    for(;;){
+      const {value,done}=await reader.read();if(done)break;
+      yield decoder.decode(value,{stream:true});
+    }
+    const tail=decoder.decode();if(tail)yield tail;
+  }finally{try{await reader.cancel();}catch(e){}reader.releaseLock();}
+}
 async function* saveTextChunks(packed){
   const h=packed.slice(0,3),f=Z_HDR2FMT[h];
   if(!f){const start=h==='Z0:'?3:0;for(let i=start;i<packed.length;i+=65536)yield packed.slice(i,i+65536);return;}
   if(!zFmtOK(f))throw new Error('这台设备的浏览器不支持解压该存档（'+f+'），请在原设备导出存档文件再导入');
-  const bytes=new Uint8Array(packed.length-3);
-  for(let i=0;i<bytes.length;i++)bytes[i]=packed.charCodeAt(i+3)&255;
-  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream(f)).getReader(),decoder=new TextDecoder();
-  try{for(;;){const {value,done}=await reader.read();if(done)break;yield decoder.decode(value,{stream:true});}const tail=decoder.decode();if(tail)yield tail;}
-  finally{try{await reader.cancel();}finally{reader.releaseLock();}}
+  async function* bytes(){
+    for(let offset=3;offset<packed.length;offset+=65536){
+      const part=new Uint8Array(Math.min(65536,packed.length-offset));
+      for(let i=0;i<part.length;i++)part[i]=packed.charCodeAt(offset+i)&255;
+      yield part;
+    }
+  }
+  yield* decodedSaveText(byteStream(bytes()).pipeThrough(new DecompressionStream(f)));
 }
 async function parseSaveJSON(chunks){
   // 根对象及其直属集合逐项解析。每个球员/俱乐部/赛程仍交给原生 JSON.parse，
@@ -17139,9 +17161,7 @@ async function readFP(){
 }
 
 /* ---------- 统一读写 ----------
-   三层每次都写，不是「谁失败才轮到谁」。压缩后存档不到 1MB，localStorage 装得下，
-   而它恰恰是这类浏览器最不爱清的一层——Cache Storage 名字里带 cache，清理缓存时第一个遭殃。 */
-/* 保存快照分片传入独立 Worker；沿用 Z0/Z1/Z2/Z3 与正文校验格式。 */
+   每次尝试写入三层。大档超过 localStorage 限额时，仍可使用 IndexedDB 或 Cache Storage。 */
 let SAVE_WORKER=null, SAVE_WORKER_DISABLED=false, SAVE_TASK_ID=0;
 const SAVE_TASKS=new Map();
 function saveWorkerEnvironment(){
@@ -17150,13 +17170,8 @@ function saveWorkerEnvironment(){
   self.localStorage={getItem:()=>null,setItem:noop};self.matchMedia=()=>({matches:false});
 }
 function saveWorkerLoop(){
-  const chunks=new Map();
   self.onmessage=async({data:d})=>{
-    if(d.op==='begin'){chunks.set(d.id,[]);return;}
-    if(d.op==='chunk'){chunks.get(d.id)?.push(d.text);return;}
-    if(d.op==='cancel'){chunks.delete(d.id);return;}
     try{
-      if(d.op==='finish'){const parts=chunks.get(d.id);chunks.delete(d.id);d.raw=parts.join('');parts.length=0;d.op='pack';d.canonical=true;}
       const result=await processSaveTask(d);self.postMessage({id:d.id,result});
     }catch(e){self.postMessage({id:d.id,error:e.message||String(e)});}
   };
@@ -17197,7 +17212,7 @@ function inspectOwnedSave(obj,runtime=null){
 async function processSaveTask(task){
   if(task.op==='pack'){
       let raw=task.raw,obj=JSON.parse(raw);task.raw=null;
-      if(!task.canonical||Object.hasOwn(obj,'_saveStamp')){delete obj._saveStamp;raw=JSON.stringify(obj);}
+      delete obj._saveStamp;raw=JSON.stringify(obj);
       inspectOwnedSave(obj,task.runtime);obj=null;
       const stamp={at:task.at,checksum:hashStr(raw)},body=raw.slice(0,-1)+',"_saveStamp":'+JSON.stringify(stamp)+'}';raw=null;
       return {payload:await zipSave(body),chars:body.length};
@@ -17217,7 +17232,7 @@ async function processSaveTask(task){
     if(task.mode==='adopt')return {...info,obj,runtime,prepared:true};
     obj=null;return {...info,str,obj:JSON.parse(str)};
 }
-function* worldSnapshotParts(world){
+function* worldSnapshotParts(world,close=true){
   yield '{';let first=true;
   for(const key of Object.keys(world)){
     if(key==='_saveStamp'||world[key]===undefined)continue;
@@ -17228,37 +17243,72 @@ function* worldSnapshotParts(world){
       yield '{';let entryFirst=true;for(const k of Object.keys(value)){const text=JSON.stringify(value[k]);if(text===undefined)continue;if(!entryFirst)yield ',';entryFirst=false;yield JSON.stringify(k)+':'+text;}yield '}';
     }else yield JSON.stringify(value);
   }
-  yield '}';
+  if(close)yield '}';
+}
+function hashSavePart(h,text){
+  for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619);}
+  return h;
 }
 function hashWorldSnapshot(world){
   // 与 JSON.stringify(删除根级 _saveStamp 后的世界) 相同，避免再分配一整份正文。
   let h=2166136261;
-  for(const part of worldSnapshotParts(world))for(let i=0;i<part.length;i++){h^=part.charCodeAt(i);h=Math.imul(h,16777619);}
+  for(const part of worldSnapshotParts(world))h=hashSavePart(h,part);
   return h>>>0;
 }
 function snapshotObsolete(){return new Error('save-snapshot-obsolete');}
-async function packWorldSnapshot(world,at,epoch,seq,allowPaused=false){
-  const valid=()=>(allowPaused||!SAVE_PAUSED)&&SAVE_EPOCH===epoch&&WORLD===world&&SAVE_CHANGE_SEQ===seq&&!BUSY&&!(CURMATCH&&!CURMATCH.done);
-  const w=getSaveWorker(),id=++SAVE_TASK_ID,parts=[];
-  let response=null;
-  if(w){response=pendingSaveTask(id,w);response.catch(()=>{});w.postMessage({op:'begin',id});}
-  let buffer='',last=performance.now();
-  const send=text=>{if(w)w.postMessage({op:'chunk',id,text});else parts.push(text);};
-  try{
-    for(const part of worldSnapshotParts(world)){
-      if(!valid())throw snapshotObsolete();buffer+=part;
-      if(buffer.length>=131072){send(buffer);buffer='';}
-      if(performance.now()-last>=4){await new Promise(r=>setTimeout(r,0));last=performance.now();}
+function snapshotIsCurrent(world,epoch,seq){
+  return SAVE_EPOCH===epoch&&WORLD===world&&SAVE_CHANGE_SEQ===seq&&!BUSY&&!(CURMATCH&&!CURMATCH.done);
+}
+async function* snapshotText(world,valid,at=null){
+  let buffer='',last=performance.now(),checksum=2166136261;
+  for(const part of worldSnapshotParts(world,false)){
+    buffer+=part;
+    if(buffer.length>=65536){
+      if(!valid())throw snapshotObsolete();
+      if(at!==null)checksum=hashSavePart(checksum,buffer);
+      yield buffer;buffer='';
     }
-    if(!valid())throw snapshotObsolete();if(buffer)send(buffer);
-    const runtime={rng:RNGSTATE,pid:PID,clk:FIN_CLK};
-    if(w){w.postMessage({op:'finish',id,at,runtime});return await response;}
-    return await processSaveTask({op:'pack',raw:parts.join(''),at,runtime,canonical:true});
-  }catch(e){
-    if(w){w.postMessage({op:'cancel',id});const task=SAVE_TASKS.get(id);if(task){clearTimeout(task.timer);SAVE_TASKS.delete(id);task.resolve(null);}releaseSaveWorker(w);}
-    if(SAVE_WORKER_DISABLED&&valid())return packWorldSnapshot(world,at,epoch,seq,allowPaused);
-    throw e;
+    if(performance.now()-last>=8){
+      await new Promise(r=>setTimeout(r,0));last=performance.now();
+      if(!valid())throw snapshotObsolete();
+    }
   }
+  if(!valid())throw snapshotObsolete();
+  if(at!==null){
+    checksum=hashSavePart(checksum,buffer+'}')>>>0;
+    buffer+=',"_saveStamp":'+JSON.stringify({at,checksum});
+  }
+  yield buffer+'}';
+}
+async function compressedSnapshot(world,valid,format,at=null){
+  let chars=0;
+  async function* bytes(){
+    const encoder=new TextEncoder();
+    for await(const part of snapshotText(world,valid,at)){chars+=part.length;yield encoder.encode(part);}
+  }
+  const blob=await new Response(byteStream(bytes()).pipeThrough(new CompressionStream(format))).blob();
+  if(!valid())throw snapshotObsolete();
+  return {blob,chars};
+}
+async function packWorldSnapshot(world,at,epoch,seq,allowPaused=false){
+  const valid=()=>(allowPaused||!SAVE_PAUSED)&&snapshotIsCurrent(world,epoch,seq);
+  if(!valid())throw snapshotObsolete();
+  // 直接校验当前世界。分片中检查进度代次，避免再展开一份完整世界来验证同一快照。
+  validateWorld(world);
+  for(const [header,format] of Z_USABLE){
+    try{
+      const {blob,chars}=await compressedSnapshot(world,valid,format,at);
+      const bytes=new Uint8Array(await blob.arrayBuffer());
+      const parts=[header];
+      for(let i=0;i<bytes.length;i+=8192)parts.push(String.fromCharCode(...bytes.subarray(i,i+8192)));
+      if(!valid())throw snapshotObsolete();
+      return {payload:parts.join(''),chars};
+    }catch(e){if(!valid()||e.message==='save-snapshot-obsolete')throw snapshotObsolete();}
+  }
+  const parts=['Z0:'];let chars=0;
+  for await(const part of snapshotText(world,valid,at)){parts.push(part);chars+=part.length;}
+  if(!valid())throw snapshotObsolete();
+  return {payload:parts.join(''),chars};
 }
 
 let META_CACHE=null;
@@ -17300,9 +17350,14 @@ async function readSaveRecord(mode='raw'){
   }));
   // 先逐份校验，只留轻量结果；不可让 Promise/Map 同时挂住多份已展开的世界。
   const decoded=new Map(),runtime={rng:RNGSTATE,pid:PID,clk:FIN_CLK};let best=null;
+  const bodies=new Set(rows.map(row=>row.payload).filter(Boolean));
+  const direct=mode==='adopt'&&!WORLD&&bodies.size===1;
   for(const row of rows){
     if(!row.payload)continue;
-    if(!decoded.has(row.payload))decoded.set(row.payload,runSaveTask({op:'decode',payload:row.payload,mode:'inspect',runtime}));
+    if(!decoded.has(row.payload)){
+      const task={op:'decode',payload:row.payload,mode:direct?'adopt':'inspect',runtime};
+      decoded.set(row.payload,direct?processSaveTask(task):runSaveTask(task));
+    }
     try{
       const data=await decoded.get(row.payload),sourceMeta=data.header||row.meta;
       const matched=sourceMeta&&sourceMeta.season===data.season&&sourceMeta.day===data.day;
@@ -17313,7 +17368,7 @@ async function readSaveRecord(mode='raw'){
     }catch(e){} // 损坏副本仍不能遮盖其他层的有效旧档。
   }
   if(!best)return null;
-  if(mode!=='inspect'){
+  if(mode!=='inspect'&&!direct){
     // 候选 Worker 已结束。只在页面中展开胜出的正文，避免跨线程复制完整对象图。
     const data=await processSaveTask({op:'decode',payload:best.payload,mode,runtime});
     Object.assign(best,data);
@@ -17509,6 +17564,13 @@ function appearanceCard(){
 }
 const RELEASE_NOTES=/* RELEASE_NOTES_START */
 [
+  {
+    "version": "20261202.1",
+    "notes": [
+      "导出改用无损压缩，保留阵容、赛果、球员生涯和历届奖项。iPhone / iPad 仍可从系统面板储存，兼容的 .txt 存档也可以直接导入。",
+      "浏览器自动保存与大文件导入改为分块处理，降低内存峰值。旧 .json、旧 .txt 和原有浏览器存档可继续读取，首次启动时也可直接导入。"
+    ]
+  },
   {
     "version": "20261130.2",
     "notes": [
@@ -18208,7 +18270,7 @@ function vSave(v){
   const a=el("div","card"); a.innerHTML=`<h3>浏览器存档 <span class="tag ${SAVE_PAUSED?'t-w':'t-ok'}">${SAVE_PAUSED?'自动保存已暂停':'自动保存已开启'}</span></h3><div class="hint" id="save-status" style="margin-bottom:8px">${saveStatusText()}</div>`;
   let info='<div class="hint">暂无存档</div>';
   { const m=saveMeta();
-    if(m) info=`<div class="hint">${esc(m.club)} · ${m.season||"?"} 赛季 · 第 ${m.day} 天<br>存档大小 ${m.mb} MB${m.auto?" · 自动保存":""}</div>`; }
+    if(m) info=`<div class="hint">${esc(m.club)} · ${m.season||"?"} 赛季 · 第 ${m.day} 天<br>存档正文约 ${m.zmb??m.mb} MB${m.auto?" · 自动保存":""}</div>`; }
   a.appendChild(el("div","",info));
   const b1=el("button","pri","保存进度"); b1.onclick=()=>saveGame();
   const b2=el("button","","读取存档"); b2.style.marginLeft="8px"; b2.onclick=()=>loadGame();
@@ -18217,12 +18279,9 @@ function vSave(v){
   a.appendChild(el("div","hr")); a.appendChild(b1); a.appendChild(b2); a.appendChild(b3);
   g.appendChild(a);
 
-  const c2=el("div","card"); c2.innerHTML="<h3>文件存档</h3><div class='hint'>可在任何设备导入继续游戏。iPhone / iPad 通过系统面板储存到文件；.json 和兼容的 .txt 存档均可直接导入</div><div class='hr'></div>";
+  const c2=el("div","card"); c2.innerHTML="<h3>文件存档</h3><div class='hint'>可在任何设备导入继续游戏。iPhone / iPad 通过系统面板储存到文件；支持压缩存档、旧 .json 及兼容 .txt 文件</div><div class='hr'></div>";
   const e1=el("button","","导出存档文件"); e1.onclick=()=>exportSave();
-  const inp=el("input"); inp.type="file"; inp.accept=".json,.txt,application/json,text/plain"; inp.style.display="none";
-  inp.onchange=e=>{ const f=e.target.files[0]; if(!f)return;
-    const r=new FileReader(); r.onload=()=>{ try{ adoptOwnedWorld(JSON.parse(r.result)); render(); toast("存档已导入"); }
-      catch(err){ toast(loadErrMsg(err),"bad"); } }; r.readAsText(f); };
+  const inp=saveFileInput(()=>render(false));
   const e2=el("button","","导入存档文件"); e2.style.marginLeft="8px"; e2.onclick=()=>inp.click();
   c2.appendChild(e1); c2.appendChild(e2); c2.appendChild(inp);
   g.appendChild(c2);
@@ -18327,42 +18386,120 @@ function saveGame(){
 function loadGame(){
   restoreBrowserSave(false).then(ok=>toast(ok?"存档已载入":"没有可读取的存档",ok?undefined:"bad")).catch(()=>toast("读取失败","bad"));
 }
-// 当前导出文件一直保留，供 Safari 预览、分享和再次保存；不能在点击后立即回收。
-let SAVE_EXPORT_FILE=null;
+const SAVE_FILE_ACCEPT=".json,.json.gz,.gz,.txt,application/json,application/gzip,text/plain";
+const SAVE_TEXT_GZIP="TOUCHLINE-GZIP-1\n";
+async function* saveFileBytes(file,offset=0,base64=false){
+  const decoder=base64?new TextDecoder():null;
+  for(let i=offset;i<file.size;i+=65536){
+    const part=new Uint8Array(await file.slice(i,i+65536).arrayBuffer());
+    yield base64?Uint8Array.from(atob(decoder.decode(part)),c=>c.charCodeAt(0)):part;
+  }
+}
+async function readSaveFile(file){
+  const head=new Uint8Array(await file.slice(0,SAVE_TEXT_GZIP.length).arrayBuffer());
+  const textGzip=new TextDecoder().decode(head)===SAVE_TEXT_GZIP;
+  const gzip=textGzip||(head[0]===0x1f&&head[1]===0x8b);
+  let stream=byteStream(saveFileBytes(file,textGzip?SAVE_TEXT_GZIP.length:0,textGzip));
+  if(gzip){
+    if(!zFmtOK('gzip'))throw new Error('save-file-gzip-unsupported');
+    stream=stream.pipeThrough(new DecompressionStream('gzip'));
+  }
+  return (await parseSaveJSON(decodedSaveText(stream))).obj;
+}
+let SAVE_FILE_IMPORTING=false;
+function saveFileInput(onLoad){
+  const input=el("input");
+  input.type="file";input.accept=SAVE_FILE_ACCEPT;input.style.display="none";
+  input.onchange=async()=>{
+    const file=input.files[0];if(!file)return;
+    input.value="";
+    if(SAVE_FILE_IMPORTING){toast("正在读取上一份存档文件，请稍候");return;}
+    SAVE_FILE_IMPORTING=true;
+    const world=WORLD,epoch=SAVE_EPOCH,seq=SAVE_CHANGE_SEQ;
+    toast("正在读取存档文件…");
+    try{
+      const obj=await readSaveFile(file);
+      if(!input.isConnected||!snapshotIsCurrent(world,epoch,seq)){
+        toast("进度或页面已变化，请重新选择文件","bad");return;
+      }
+      adoptOwnedWorld(obj);onLoad();autoSave();toast("存档已导入");
+    }catch(e){
+      toast(e.message==="save-file-gzip-unsupported"?"当前浏览器无法解压此存档，请更新浏览器后再导入":loadErrMsg(e),"bad");
+    }finally{SAVE_FILE_IMPORTING=false;}
+  };
+  return input;
+}
+// 旧链接延迟回收，给已经开始的下载或预览留出处理时间。
+let SAVE_EXPORT_DOWNLOAD=null;
 function appleFileExport(){
   return /iPad|iPhone|iPod/i.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
 }
-function shareableSaveFile(record){
+async function shareableSaveFile(blob,name,gzip,valid){
   if(typeof File==="undefined"||typeof navigator.canShare!=="function"||typeof navigator.share!=="function")return null;
-  // 部分系统不接受 JSON 文件分享；TXT 保留相同 JSON 正文，所有导入入口均可读取。
-  for(const [name,type] of [[record.name,"application/json"],[record.name.replace(/\.json$/i,".txt"),"text/plain"]]){
-    try{const file=new File([record.blob],name,{type});if(navigator.canShare({files:[file]}))return file;}catch(_){}
+  const allows=file=>{try{return navigator.canShare({files:[file]});}catch(e){return false;}};
+  const file=new File([blob],name,{type:blob.type});
+  if(allows(file))return file;
+  const textName=name.replace(/\.json(?:\.gz)?$/i,".txt");
+  if(gzip){
+    const parts=[SAVE_TEXT_GZIP];
+    // 除末块外的大小是 3 的倍数，拼起来是连续的 Base64，无中间填充。
+    for(let i=0;i<blob.size;i+=24576){
+      if(!valid())throw snapshotObsolete();
+      const bytes=new Uint8Array(await blob.slice(i,i+24576).arrayBuffer());
+      parts.push(btoa(String.fromCharCode(...bytes)));
+    }
+    const textFile=new File(parts,textName,{type:"text/plain"});
+    return allows(textFile)?textFile:null;
   }
-  return null;
+  const textFile=new File([blob],textName,{type:"text/plain"});
+  return allows(textFile)?textFile:null;
 }
-function exportSave(){
+async function exportSave(){
   if(!WORLD){toast("请先进入游戏再导出存档","bad");return;}
-  const apple=appleFileExport();let record;
+  if(BUSY||(CURMATCH&&!CURMATCH.done)){toast("请等比赛结算后再导出存档","bad");return;}
+  const apple=appleFileExport(),world=WORLD,epoch=SAVE_EPOCH,seq=SAVE_CHANGE_SEQ;
+  const baseName=`执掌绿茵_${UC().short}_${world.season}_第${world.day}天.json`;
+  openModal("导出存档",'<p id="save-export-progress" role="status">正在准备存档文件…</p>');
+  const progress=$("#save-export-progress"),isOpen=()=>progress.isConnected&&$("#modal").classList.contains("on");
+  const valid=()=>isOpen()&&snapshotIsCurrent(world,epoch,seq);
+  let blob,name,file,gzip=false,url;
   try{
-    const blob=new Blob([JSON.stringify(WORLD)],{type:"application/json"});
-    const name=`执掌绿茵_${UC().short}_${WORLD.season}_第${WORLD.day}天.json`;
-    // iOS 主屏幕版不能把 Blob 链接交给新 Safari 窗口；通过 File 直接交给系统保存面板。
-    record={blob,name,url:apple?"":URL.createObjectURL(blob)};
-  }catch(e){toast("存档文件准备失败，请重试："+(e.message||e),"bad");return;}
-  const previous=SAVE_EXPORT_FILE;SAVE_EXPORT_FILE=record;
-  // 新快照替换旧快照后仍给旧下载留出时间；当前文件不设过期时间，页面关闭时由浏览器释放。
-  if(previous?.url)setTimeout(()=>URL.revokeObjectURL(previous.url),10*60*1000);
-  const file=shareableSaveFile(record),textFile=file?.name.endsWith('.txt');
+    if(zFmtOK('gzip')){
+      try{
+        const packed=await compressedSnapshot(world,valid,'gzip');
+        blob=new Blob([packed.blob],{type:"application/gzip"});gzip=true;
+      }catch(e){if(!valid()||e.message==='save-snapshot-obsolete')throw snapshotObsolete();}
+    }
+    if(!blob){
+      const parts=[];
+      for await(const part of snapshotText(world,valid))parts.push(part);
+      blob=new Blob(parts,{type:"application/json"});
+    }
+    name=baseName+(gzip?".gz":"");
+    file=await shareableSaveFile(blob,name,gzip,valid);
+    if(!valid())throw snapshotObsolete();
+    url=apple?"":URL.createObjectURL(blob);
+  }catch(e){
+    if(isOpen())progress.textContent=e.message==='save-snapshot-obsolete'?"进度已更新，请关闭窗口后重新导出。":"存档文件准备失败，请重试。";
+    return;
+  }
+  const previous=SAVE_EXPORT_DOWNLOAD,downloadRecord=url?{url,requested:false}:null;
+  SAVE_EXPORT_DOWNLOAD=downloadRecord;
+  if(previous?.requested)setTimeout(()=>URL.revokeObjectURL(previous.url),10*60*1000);
+  else if(previous)URL.revokeObjectURL(previous.url);
+  const displayed=apple&&file?file:blob,textFile=file?.name.endsWith('.txt');
   openModal("导出存档",`<p>当前进度已准备为文件，请选择保存方式。</p>
-    <p class="hint">${esc(apple&&file?file.name:record.name)}<br>${(record.blob.size/1048576).toFixed(2)} MB · 包含点击导出时的最新进度${textFile?'<br>系统兼容存档为 .txt 文件，可直接在本游戏导入，无需改名。':''}</p>
+    <p class="hint">${esc(apple&&file?file.name:name)}<br>${(displayed.size/1048576).toFixed(2)} MB · ${gzip?"无损压缩 · ":""}包含点击导出时的最新进度${textFile?'<br>系统兼容 .txt 存档可直接导入，无需改名。':''}</p>
     <div id="save-export-actions" class="pwa-actions"></div>
-    <p class="hint" id="save-export-status" role="status">${apple?'请点击「保存到文件」，在系统面板中选择「储存到文件」，再选择文件夹并保存。':'请确认文件已出现在「文件」或下载列表中，再关闭本窗口；未保存成功可再次点击保存按钮。'}</p>
-    <p class="hint">${apple?'保存后请确认文件出现在「文件」App 中，再关闭此窗口。':'若浏览器打开错误页面，请关闭错误页返回游戏后重试；不要清理浏览器数据。'}</p>`);
+    <p class="hint" id="save-export-status" role="status">${apple?'点击「保存到文件」，在系统面板选择「储存到文件」。':'保存后请在下载列表或「文件」App 中确认文件。'}</p>`);
   const actions=document.getElementById("save-export-actions"),status=document.getElementById("save-export-status");
   if(!apple){
-    const download=el("a","btn","保存 .json 文件");
-    download.href=record.url;download.download=record.name;download.target="_blank";download.rel="noopener";
-    download.onclick=()=>{status.textContent="已请求浏览器保存，请检查下载列表。若打开文件预览，请点分享 → 储存到文件；这个保存入口仍可再次使用。";};
+    const download=el("a","btn",gzip?"下载压缩存档":"下载存档");
+    download.href=url;download.download=name;download.target="_blank";download.rel="noopener";
+    download.onclick=()=>{
+      downloadRecord.requested=true;
+      status.textContent="已请求浏览器保存，请检查下载列表。若打开文件预览，请点分享 → 储存到文件。";
+    };
     actions.appendChild(download);
   }
   if(file){
@@ -18372,9 +18509,9 @@ function exportSave(){
       try{
         // 在真实点击中立即调用，不等待自动存档或异步文件准备，以保留用户手势。
         await navigator.share({files:[file]});
-        status.textContent="保存面板已关闭，请确认文件已储存到你选择的位置；也可再次保存。";
+        status.textContent="保存面板已关闭，请确认文件已储存到你选择的位置。";
       }catch(e){
-        status.textContent=e?.name==="AbortError"?"已取消保存，存档文件仍在这里，可以再次保存。":apple?"系统文件保存未完成，请保留此游戏页面，稍后再次点击「保存到文件」重试。":"系统分享暂不可用，请点击「保存 .json 文件」重试。";
+        status.textContent=e?.name==="AbortError"?"已取消保存，可以再次保存。":apple?"系统文件保存未完成，请稍后再次点击「保存到文件」。":"系统分享暂不可用，请使用下载按钮。";
       }finally{share.disabled=false;}
     };
     actions.prepend(share);
@@ -18436,7 +18573,7 @@ function vHelp(v){
   <div class="card"><h3>快捷键</h3>
     <div class="hint">回车 = 继续　空格 = 比赛暂停/继续　Esc = 关闭弹窗　表头点击 = 排序　表格行点击 = 查看详情</div></div>
   <div class="card"><h3>存档</h3>
-    <div class="hint">每次操作后都会自动保存到本浏览器，依次尝试 IndexedDB、Cache Storage、localStorage 三层，任意一层可用就存得住；关掉页面再打开点「继续游戏」即可接着玩。清理浏览器数据会连存档一起清掉，想长期保留或换设备，请在「存档」页导出 .json 文件。如果发现每次打开都要重新开局，去「存档」页底部跑一次「存储自检」。</div></div>
+    <div class="hint">每次操作后都会自动保存到本浏览器，依次尝试 IndexedDB、Cache Storage、localStorage 三层，任意一层可用就存得住；关掉页面再打开点「继续游戏」即可接着玩。清理浏览器数据会连存档一起清掉，想长期保留或换设备，请在「存档」页导出存档文件。如果发现每次打开都要重新开局，去「存档」页底部跑一次「存储自检」。</div></div>
 `;
 }
 function copyWx(){
@@ -18452,12 +18589,14 @@ function copyWx(){
 const SCR_PAD="padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal))";
 
 /* ---------- 自动保存：任何操作后 1.5 秒内落盘 ----------
-   仅真实进度操作标记改动；浏览导航/筛选/排序不落盘。快照分片后在 Worker 校验、压缩；
+   仅真实进度操作标记改动；浏览导航/筛选/排序不落盘。快照分片压缩；
    比赛播放中等待结算，后台仍尽早启动异步保存，不承诺关闭进程后完成写入。 */
 let SAVE_DIRTY=false, SAVE_TIMER=null, LAST_SAVE_AT=null, SAVE_INFLIGHT=false, SAVE_CHANGE_SEQ=0;
 function markDirty(){
-  if(SAVE_PAUSED||!WORLD||!WORLD.clubs) return;
-  SAVE_DIRTY=true; SAVE_CHANGE_SEQ++;
+  if(!WORLD?.clubs) return;
+  SAVE_CHANGE_SEQ++;
+  if(SAVE_PAUSED) return;
+  SAVE_DIRTY=true;
   clearTimeout(SAVE_TIMER); SAVE_TIMER=setTimeout(flushAutosave,1500);
 }
 function flushAutosave(force){
@@ -18540,16 +18679,11 @@ function wipedScreen(fp){
   box.innerHTML=`<h1 style="font-size:20px;color:var(--bad);margin-bottom:10px">存档被浏览器清掉了</h1>
     <div class="hint" style="line-height:1.8">最后一次保存：<b>${esc(fp.club||"未知俱乐部")}</b>${fp.day!=null?` · 第 ${fp.day} 天`:""}<br>时间：${when}<br><br>
     游戏本身没坏，是浏览器把本站的存储数据清空了。常见原因：浏览器设置里开了「退出时清除数据」或「智能防跟踪」，或者系统存储不足自动清理。<br><br>
-    建议：把本页「添加到主屏幕」后从桌面图标打开，并在浏览器设置里把本站加入白名单；平时在「存档」页导出 .json 文件留底。</div>
+    建议：把本页「添加到主屏幕」后从桌面图标打开，并在浏览器设置里把本站加入白名单；平时在「存档」页导出存档文件留底。</div>
     <div class="hr"></div>`;
   const mk=(cls,txt,fn)=>{ const b=el("button",cls,txt);
     b.style.cssText="display:block;width:100%;margin-top:9px;padding:11px"; b.onclick=fn; return b; };
-  const inp=el("input"); inp.type="file"; inp.accept=".json,.txt,application/json,text/plain"; inp.style.display="none";
-  inp.onchange=e=>{ const f=e.target.files[0]; if(!f)return;
-    const r=new FileReader();
-    r.onload=()=>{ try{ adoptOwnedWorld(JSON.parse(r.result)); enterGame(); toast("存档已导入"); autoSave(); }
-      catch(err){ toast(loadErrMsg(err),"bad"); } };
-    r.readAsText(f); };
+  const inp=saveFileInput(enterGame);
   box.appendChild(mk("pri","📂 导入之前导出的存档文件", ()=>inp.click()));
   box.appendChild(inp);
   box.appendChild(mk("","＋ 重新开一局", ()=>newGameScreen()));
@@ -18590,6 +18724,9 @@ function coachCreationScreen(){
     ${saveMeta()?`<div style="text-align:center;margin-top:12px"><button class="sm" onclick="startMenu()">← 返回，继续原来的存档</button></div>`:""}
   `;
   box.appendChild(card);
+  const inp=saveFileInput(enterGame),importButton=el("button","btn","导入存档文件");
+  importButton.style.cssText="width:100%;margin-top:8px";importButton.onclick=()=>inp.click();
+  card.appendChild(importButton);card.appendChild(inp);
   box.appendChild(appearanceCard());
   ls.appendChild(box);
 }
@@ -18638,7 +18775,7 @@ function saveMenu(m){
       <div class="hint">上次进度</div>
       <div style="font-weight:700;font-size:15px;margin:2px 0">${esc(m.club)}</div>
       <div class="hint">${m.recovered?"存档索引已丢失，但正文还在，可以直接继续":
-        `${m.season||"?"}/${m.season!=null?String(m.season+1).slice(2):"??"} 赛季 · 第 ${m.day} 天 · ${m.mb} MB`}</div>
+        `${m.season||"?"}/${m.season!=null?String(m.season+1).slice(2):"??"} 赛季 · 第 ${m.day} 天 · ${m.zmb??m.mb} MB`}</div>
     </div><div class="hr"></div>`;
   const mk=(cls,txt,fn)=>{ const b=el("button",cls,txt);
     b.style.cssText="display:block;width:100%;margin-top:9px;padding:11px"; b.onclick=fn; return b; };
@@ -18646,12 +18783,7 @@ function saveMenu(m){
   box.appendChild(mk("","＋ 新开一局", ()=>{
     if(confirm("开始新游戏会在保存时覆盖当前存档，确定继续？")) newGameScreen();
   }));
-  const inp=el("input"); inp.type="file"; inp.accept=".json,.txt,application/json,text/plain"; inp.style.display="none";
-  inp.onchange=e=>{ const f=e.target.files[0]; if(!f)return;
-    const r=new FileReader();
-    r.onload=()=>{ try{ adoptOwnedWorld(JSON.parse(r.result)); enterGame(); toast("存档已导入"); }
-      catch(err){ toast(loadErrMsg(err),"bad"); } };
-    r.readAsText(f); };
+  const inp=saveFileInput(enterGame);
   box.appendChild(mk("","📂 导入存档文件", ()=>inp.click()));
   box.appendChild(inp);
   box.appendChild(appearanceCard());

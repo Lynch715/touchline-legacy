@@ -1,7 +1,7 @@
 // 完整离线版为源文件；网页版替换图片表示，并生成独立于存档的资源缓存。
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
 const root=path.resolve(__dirname,'..'),sourcePath=path.join(root,'执掌绿茵.html');
-const build='20261130.2';
+const build='20261202.1';
 const original=fs.readFileSync(sourcePath,'utf8');
 const notesMarker=/\/\* RELEASE_NOTES_START \*\/[\s\S]*?\/\* RELEASE_NOTES_END \*\//;
 const sections=fs.readFileSync(path.join(root,'README.md'),'utf8').split(/^## /m);

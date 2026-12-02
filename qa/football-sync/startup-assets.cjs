@@ -1,6 +1,9 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'../..'),web=fs.readFileSync(path.join(root,'index.html'),'utf8'),source=fs.readFileSync(path.join(root,'执掌绿茵.html'),'utf8'),manifest=JSON.parse(fs.readFileSync(path.join(root,'assets/manifest.json'))),results=[];
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
+const noticePath='dadadagame-notice.js';
+const noticeMarkup='<!-- DadadaGame player notice -->\n<script defer src="./'+noticePath+'"></script>\n';
+const hasNotice=manifest.files.some(f=>f.path===noticePath);
 function test(name,fn){fn();results.push({name,pass:true});console.log('PASS',name);}
 test('网页版全部图片与离线版原始字节相同，覆盖全部内置资源',()=>{const data=[...source.matchAll(/data:image\/([a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)/g)];assert(data.length>=1273);assert.equal(manifest.images,data.length);for(const m of data){const bytes=Buffer.from(m[2],'base64'),ext=m[1]==='jpeg'?'jpg':m[1],url='assets/images/'+hash(bytes).slice(0,24)+'.'+ext;assert(web.includes(url),url);assert(fs.readFileSync(path.join(root,url)).equals(bytes),url);}});
 test('还原图片和网页安装标记后，两种发行版的源码逐字节一致',()=>{
@@ -13,11 +16,21 @@ test('还原图片和网页安装标记后，两种发行版的源码逐字节�
   ].join('\n');
   assert(web.includes(webHead));
   const restored=web.replace(webHead,'<meta name="touchline-distribution" content="standalone">')
+    .replace(noticeMarkup,'')
     .replace(/assets\/images\/[a-f0-9]{24}\.(webp|png|jpg)/g,(url,ext)=>
       'data:image/'+(ext==='jpg'?'jpeg':ext)+';base64,'+fs.readFileSync(path.join(root,url)).toString('base64'));
   assert.equal(hash(restored),hash(source));
 });
-test('入口无外部脚本依赖，离线版无外部图片依赖',()=>{assert(!/<script[^>]*src=/.test(web));assert(!source.includes('assets/images/'));assert(web.includes('download="执掌绿茵.html"'));assert(!/data:image\/\w+;base64,/.test(web));});
+test('网页公告同源加载，离线版所需资源均内嵌',()=>{
+  const scripts=[...web.matchAll(/<script[^>]*\bsrc="([^"]+)"[^>]*>/g)].map(m=>m[1]);
+  assert.equal(hasNotice,fs.existsSync(path.join(root,noticePath)));
+  assert.deepEqual(scripts,hasNotice?['./'+noticePath]:[]);
+  if(hasNotice)assert(web.includes(noticeMarkup));
+  assert(!/<script[^>]*src=/.test(source));
+  assert(!source.includes('assets/images/'));
+  assert(web.includes('download="执掌绿茵.html"'));
+  assert(!/data:image\/\w+;base64,/.test(web));
+});
 test('资产清单中的每个文件均通过大小与SHA校验',()=>{for(const f of manifest.files){const bytes=fs.readFileSync(path.join(root,f.path));assert.equal(bytes.length,f.bytes,f.path);assert.equal(hash(bytes),f.sha256,f.path);}});
 test('初始必要下载压缩体积减少至少85%',()=>{assert(manifest.webGzipBytes/manifest.sourceGzipBytes<.15);});
 test('两种发行版的更新记录均包含当前版本和早期发布',()=>{
