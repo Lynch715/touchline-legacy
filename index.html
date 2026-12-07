@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="执掌绿茵">
 <meta name="touchline-distribution" content="web">
-<meta name="touchline-standalone-bytes" content="15802611">
+<meta name="touchline-standalone-bytes" content="15822714">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/pwa/icon-192.png">
 <link rel="icon" type="image/png" href="assets/pwa/icon-192.png">
-<meta name="touchline-build" content="20261202.1">
+<meta name="touchline-build" content="20261207.2">
 
 
 
@@ -30,7 +30,7 @@ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.conte
   color-scheme:dark;
   --bg:#0d1117; --bg2:#151b24; --bg3:#1c2430; --line:#2a3441;
   --txt:#e6edf3; --dim:#8b98a8; --dim2:#8392a3;
-  --acc:#00d47e; --acc2:#087b4c; --warn:#f0a020; --bad:#ef6469; --info:#4a9eff;
+  --acc:#00d47e; --acc2:#087b4c; --warn:#f0a020; --bad:#ef6469; --info:#4a9eff; --ok:var(--acc);
   --gold:#ffcc44;
   --tag-ok-bg:#123a26;--tag-ok-fg:var(--acc);--tag-w-bg:#3d3010;--tag-w-fg:var(--warn);
   --tag-i-bg:#12293d;--tag-i-fg:var(--info);
@@ -51,8 +51,8 @@ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.conte
 :root[data-theme="light"]{
   color-scheme:light;
   --bg:#f5f7f8;--bg2:#fff;--bg3:#edf2f4;--line:#d2dce0;
-  --txt:#16242c;--dim:#52626b;--dim2:#5b6d77;
-  --acc:#087849;--acc2:#087849;--warn:#915300;--bad:#bd303b;--info:#1768b3;--gold:#866000;
+  --txt:#16242c;--dim:#45565f;--dim2:#475a64;
+  --acc:#087044;--acc2:#087044;--warn:#784500;--bad:#a92934;--info:#145a99;--gold:#755200;
   --tag-ok-bg:#e0f1e7;--tag-ok-fg:#075c38;--tag-w-bg:#fff1d6;--tag-w-fg:#805000;
   --tag-i-bg:#e7eff9;--tag-i-fg:#125b99;
   --rating-high:#087849;--rating-good:#087849;--rating-mid:#8b5600;--rating-low:#8b5600;
@@ -305,11 +305,11 @@ img.crest-plate{background:#f5f1e9;border-radius:50%;padding:2px;box-sizing:bord
 @keyframes tin{from{opacity:0;transform:translateY(10px)}}
 
 /* ---------- 比赛日 ---------- */
-#pwa-install-hint{position:fixed;z-index:350;top:calc(62px + var(--sat));right:calc(12px + var(--sar));
-  width:min(390px,calc(100% - 24px - var(--sal) - var(--sar)));max-height:calc(var(--app-height,100dvh) - 90px - var(--sat));
-  overflow:auto;background:var(--bg2);color:var(--txt);border:1px solid var(--acc);border-radius:12px;
-  padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
-#pwa-install-hint h3{margin:0 0 8px;font-size:17px}
+#pwa-install-hint{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 12px;
+  background:var(--bg2);border-bottom:1px solid var(--line)}
+#pwa-install-hint span{flex:1;min-width:0;font-size:12px}
+#pwa-install-hint button{flex:none;padding:4px 8px;font-size:12px}
+#pwa-install-hint[hidden],body:has(#modal.on,dialog[open],#simulation-progress) #pwa-install-hint{display:none;pointer-events:none}
 .pwa-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .pwa-actions .btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:normal}
 .pwa-actions [hidden]{display:none}
@@ -567,6 +567,44 @@ button.nav:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 @media(max-width:900px){button.nav{text-align:center;border:0}button.nav.on{background:rgba(0,212,126,.13)}}
 /* 多项赛事标签在窄屏换行，保留积分列可读性。 */
 @media(max-width:600px){.qualification-tags{display:flex;max-width:94px;flex-wrap:wrap;gap:2px;margin-top:2px}.qualification-tags .tag{margin:0;font-size:9px;line-height:1.25;padding:1px 3px}}
+.tac-avail-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;column-gap:8px;padding:6px;border-bottom:1px solid var(--row-line);cursor:pointer;min-width:0}
+.tac-avail-row .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tac-avail-row .meta{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.tac-avail-row .tag,.tac-avail-row button{white-space:nowrap;flex-shrink:0}
+.tac-avail-row .tac-short{display:none}
+.tac-avail-row .tac-ability{text-align:right;white-space:nowrap}
+.tac-avail-row.is-selected{background:var(--selected-muted)}
+.prematch-summary{min-width:0;overflow-wrap:anywhere}
+.prematch-summary select{max-width:100%}
+.prematch-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.prematch-lists>div{min-width:0}
+.prematch-summary+.prematch-lists .tac-avail-row{cursor:default}
+.tac-national-options{margin:10px 0}
+.tac-national-options summary{cursor:pointer}
+@media(max-width:600px){
+  .tac-avail-row{column-gap:4px;padding:5px 3px}
+  .tac-avail-row .meta{gap:3px}
+  .tac-avail-row .cond,.tac-avail-row .fit-label,.tac-avail-row .tac-full{display:none}
+  .tac-avail-row .tac-short{display:inline}
+  .tac-avail-row button{padding:4px 8px;font-size:12px}
+  .prematch-lists{grid-template-columns:minmax(0,1fr)}
+  .prematch-lists .tac-full{display:inline}
+  .prematch-lists .tac-short{display:none}
+  .prematch-lists .nm{white-space:normal;overflow-wrap:anywhere}
+}
+.roster-scroll-hint,.market-scroll-hint{display:none;margin-bottom:6px}
+.roster-group>th,.roster-group>td{background:var(--bg3);border-top:1px solid var(--line);color:var(--txt);padding-block:8px}
+.roster-group>th{white-space:nowrap;text-align:left}
+.bid-amount{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bid-amount input{width:min(180px,100%)}
+@media(max-width:900px){
+  .roster-scroll-hint{display:block}
+  .market-scroll .pin-name{position:sticky;left:0;z-index:1;background:var(--bg2);max-width:14em;white-space:normal;overflow-wrap:anywhere}
+  .market-scroll thead .pin-name{z-index:2;background:var(--bg3)}
+}
+@media(max-width:600px){.market-scroll-hint{display:block}}
+:root[data-theme="light"] :is(button:disabled,.preset-main.empty){opacity:1;background:#e9eff1;color:#45565f}
+:root[data-theme="light"] .fmt-slot .fs[style*="color:#ffd24a"]{color:#ffe7a1!important}
 </style>
 <!-- DadadaGame player notice -->
 <script defer src="./dadadagame-notice.js"></script>
@@ -4479,6 +4517,7 @@ function natSquadStrength(natCN){ // 国家队实力（加权 CA）
   rest.forEach((ca,i)=>{ const wt=i<5?0.35:i<9?0.12:0; s+=ca*wt; w+=wt; });
   return w? s/w : 0;
 }
+const BENCH_MAX=12;
 const NATIONAL_ROSTER_MAX=26, NATIONAL_BENCH_MAX=15;
 function buildNationalSquad(natCN){ // 选国家队 26 人，位置不足时从其余现有球员补齐。
   const pool=natPlayerPool(natCN).sort((a,b)=>b.ca-a.ca);
@@ -4517,6 +4556,17 @@ function nationalFixtures(){return Object.values(WORLD.nationalCups||{}).flatMap
 function nextNationalFixture(){return nationalFixtures().filter(f=>!f.played&&f.day>=WORLD.day&&(f.home===WORLD.userNation||f.away===WORLD.userNation)).sort((a,b)=>a.day-b.day)[0];}
 function nextManagedFixture(){return [nextUserFixture(),nextNationalFixture()].filter(Boolean).sort((a,b)=>a.day-b.day)[0];}
 function nationalPlanDays(teams,count,minDay){
+  if(WORLD.calendarV4){
+    const other=Object.values(WORLD.nationalCups||{}).filter(E=>['G','K'].includes(E.stage)&&E.teams.some(n=>teams.includes(n)));
+    const busy=new Set(other.flatMap(E=>[...E.gdays,...E.kdays]));
+    const clubDays=new Set(WORLD.fixtures.map(f=>f.day).concat(
+      WORLD.cups.flatMap(c=>c.days),Object.values(WORLD.euro).flatMap(E=>[...E.kdays.flat(),E.finalDay]),wclReservedDays(),clubCupReservedDays()));
+    const windows=INTL_WEEKS.flatMap(w=>[satOf(w),satOf(w)+3]);
+    const preferred=Array.from({length:count},(_,i)=>windows[Math.round(i*(windows.length-1)/Math.max(1,count-1))]);
+    const max=Math.min(SEASON_DAYS-2,WORLD.euro.CL.finalDay-1);
+    return planCalendarDays('国家队赛事',preferred,minDay,max,teams,busy,d=>windows.includes(d))||
+      planCalendarDays('国家队赛事',preferred,minDay,max,teams,busy,d=>!clubDays.has(d));
+  }
   const busy=new Set([...WORLD.fixtures.map(f=>f.day),...WORLD.cups.flatMap(c=>c.days),...Object.values(WORLD.euro||{}).flatMap(E=>[...E.gdays,...E.kdays.flat(),E.finalDay]),...wclReservedDays(),...clubCupReservedDays(),...Object.values(WORLD.nationalCups||{}).filter(E=>['G','K'].includes(E.stage)&&E.teams.some(n=>teams.includes(n))).flatMap(E=>[...E.gdays,...E.kdays])]);
   const days=[],latest=SEASON_DAYS-2;
   for(let i=0;i<count;i++){
@@ -4697,7 +4747,7 @@ function pauseMatchPlayback(){
   const b=$('#btn-play');if(b)b.textContent='▶ 继续';
 }
 function resetMatchSession(clearScope){
-  pauseMatchPlayback();CURMATCH=null;
+  pauseMatchPlayback();CURMATCH=null;PREMATCH=null;
   SUBQ=[];plannedSlots.clear();SUBOUT=null;SUBRESUME=false;SELSLOT=null;
   ANIM={raf:0,playing:false,speed:1,acc:0,last:0,prev:null,cur:null,evShown:0,ended:false,trail:[],cap:null};
   if(clearScope)NAT_SCOPE=null;
@@ -4736,8 +4786,8 @@ function nationalPreparationContext(nat){
   const fixture=nationalFixtures().filter(f=>!f.played&&f.day>=WORLD.day&&(f.home===nat||f.away===nat)).sort((a,b)=>a.day-b.day||a.comp.localeCompare(b.comp))[0];
   return {fixture,E:fixture?WORLD.nationalCups[fixture.comp]:null};
 }
-function nationalPreview(nat){
-  const T=ensureNationalTeam(nat),{E,fixture}=nationalPreparationContext(nat),players={};
+function nationalPreview(nat,match){
+  const T=ensureNationalTeam(nat),{E,fixture}=match?{E:WORLD.nationalCups[match.comp],fixture:match}:nationalPreparationContext(nat),players={};
   for(const id of E?.squads[nat]||T.players){const p=P(id);if(p){players[id]=structuredClone(p);players[id].susp=E?.discipline[id]?.susp||0;}}
   const model=nationalTeamModel({national:E?.code,players,preview:true},nat,0);model.players=players;model.fixture=fixture;return model;
 }
@@ -4749,7 +4799,101 @@ function setNationalStarter(slot,id){
   if(!model.squad.includes(+id)||!q||q.injury>0||q.susp>0){toast('该球员不在下一场可用名单中或因伤停无法出场','warn');return false;}
   T.lineup=T.lineup.length===FORMATIONS[T.tactic.formation].length?[...T.lineup]:[...model.lineup];const old=T.lineup[slot],other=T.lineup.indexOf(+id);if(other>=0)T.lineup[other]=old??null;T.lineup[slot]=+id;T.subs=[];markDirty();return true;
 }
+function validPreMatchFixture(fx){
+  if(!WORLD||!fx||fx.played||fx.day!==WORLD.day)return false;
+  const owner=fx.national?WORLD.userNation:WORLD.userClub;
+  return (fx.home===owner||fx.away===owner)&&(fx.national||!WORLD.needJob)&&(fx.national?nationalFixtures():WORLD.fixtures).includes(fx);
+}
+function preMatchFixture(national){
+  const fixtures=national?nationalFixtures():WORLD.fixtures;
+  const pending=fixtures.find(validPreMatchFixture);
+  return pending||null;
+}
+function preMatchTeams(fx){return fx.national?[fx.home,fx.away]:[C(fx.home).cn,C(fx.away).cn];}
+function preMatchCard(v,national){
+  const fx=!CURMATCH&&preMatchFixture(national);
+  if(!fx)return;
+  const [home,away]=preMatchTeams(fx);
+  const card=el('div','card prematch-summary',`<h3>比赛日 · ${esc(home)} vs ${esc(away)}</h3><p class="hint">调整会自动保存，准备好后返回赛前确认。</p>`);
+  const button=el('button','pri','返回赛前确认');button.onclick=()=>showPreMatch(fx);
+  card.appendChild(button);v.appendChild(card);
+}
+function preMatchLineup(fx){
+  const club=fx.national?ensureNationalTeam(WORLD.userNation):UC();
+  const before=[...club.lineup],subs=[...club.subs];
+  const opponent=fx.national?null:fx.home===club.id?fx.away:fx.home;
+  let model,benchReasons=[];
+  if(fx.national)model=nationalPreview(WORLD.userNation,fx);
+  else{
+    model={...club,lineup:[...before],subs:[...subs]};
+    benchReasons=repairLineup(model,true,opponent,true);
+  }
+  const player=fx.national?id=>model.players[id]:P;
+  const changes=before.flatMap((id,i)=>{
+    if(id==null||id===model.lineup[i])return [];
+    const p=player(id);
+    const reason=!p||!model.squad.includes(id)||!fx.national&&p.clubId!==club.id?(fx.national?'未征召':'已离队'):
+      p.injury>0?'受伤':p.susp>0?'停赛':p.loan&&p.loan.owner===opponent?'对阵母队':before.indexOf(id)<i?'名单重复':'阵容调整';
+    return [{slot:i,id,in:model.lineup[i],reason}];
+  });
+  const injuryChanges=changes.filter(x=>x.in!=null&&['受伤','停赛'].includes(x.reason));
+  const selected=new Set([...before,...subs]);
+  const added=fx.national?0:injuryChanges.filter(x=>!selected.has(x.in)).length+
+    model.subs.filter(id=>!selected.has(id)).length;
+  const reasons=[...new Set([...benchReasons,...injuryChanges.map(x=>x.reason)])];
+  return {model,player,changes,added,reasons};
+}
+function showPreMatch(fx){
+  if(!validPreMatchFixture(fx)||CURMATCH)return false;
+  const key=JSON.stringify(fixtureIdentity(fx)),owner=fx.national?WORLD.userNation:WORLD.userClub;
+  const {model,player,changes,added,reasons}=preMatchLineup(fx);
+  const previous=PREMATCH?.key===key&&PREMATCH.owner===owner?PREMATCH.changes:[];
+  const notes=[...previous.filter(x=>model.lineup[x.slot]===x.in&&!changes.some(y=>y.slot===x.slot)),...changes];
+  PREMATCH={fx,key,owner,changes:notes,lineup:[...model.lineup]};
+  const [home,away]=preMatchTeams(fx);
+  const comp=fx.national?NATIONAL_COMPS[fx.comp].name:compLabel(fx);
+  const venue=fx.neutral?'中立场':fx.home===owner?'主场':'客场';
+  const slots=FORMATIONS[model.tactic.formation], tired=[...model.lineup,...model.subs].filter(id=>player(id)?.condition<75).length;
+  const lineup=model.lineup.map((id,i)=>tacticPlayerRow(player(id),{pos:slots[i][0],fitFor:slots[i][0],warnFit:true})).join('');
+  const bench=model.subs.map(id=>tacticPlayerRow(player(id))).join('');
+  openModal('赛前阵容确认',`<div class="prematch-summary"><b>${esc(home)} vs ${esc(away)}</b>
+    <div class="hint">${esc(comp)} · ${fmtDate(dateOf(fx.day))} · ${venue}</div>
+    ${notes.length?`<p class="hint">本场自动调整</p><ul>${notes.map(x=>`<li>${esc(P(x.id)?.cn||'原球员 #'+x.id)}（${x.reason}）→ ${esc(P(x.in)?.cn||'空缺')}</li>`).join('')}</ul>`:''}
+    ${added?`<p class="hint">已自动补入 ${added} 人，原因：${reasons.join('、')}</p>`:''}
+    <p class="hint">体能低于 75% 的球员 ${tired} 人</p>
+    <label>助教换人 <select aria-label="赛前助教换人" onchange="setPreMatchAssistant(this.value)">${assistantOptions(defaultAssistantMode())}</select></label>
+    </div><div class="prematch-lists"><div><h3>首发 · ${esc(model.tactic.formation)}</h3>${lineup}</div>
+    <div><h3>替补席 ${model.subs.length}/${fx.national?NATIONAL_BENCH_MAX:BENCH_MAX}</h3>${bench||'<div class="hint">暂无可用替补</div>'}</div></div>`,
+    '<button onclick="closeModal()">暂不开赛</button><button onclick="adjustPreMatch()">调整阵容 / 战术</button><button class="pri" onclick="confirmPreMatch()">确认阵容，开始比赛</button>');
+  return true;
+}
+function setPreMatchAssistant(mode){
+  if(!Object.hasOwn(ASSISTANT_MODES,mode)||mode===defaultAssistantMode())return;
+  (WORLD.settings||={}).assistantMode=mode;markDirty();
+}
+function adjustPreMatch(){
+  if(!PREMATCH)return;
+  NAT_SCOPE=PREMATCH.fx.national?'nation':null;
+  closeModal();go('tactics');
+}
+function confirmPreMatch(){
+  if(CURMATCH)return false;
+  const preview=PREMATCH;
+  const fx=preview&&(preview.fx.national?nationalFixtures():WORLD.fixtures).find(f=>validPreMatchFixture(f)&&JSON.stringify(fixtureIdentity(f))===preview.key);
+  if(!fx||preview.owner!==(fx.national?WORLD.userNation:WORLD.userClub)){
+    PREMATCH=null;closeModal();toast('赛程已变化，请重新确认阵容','warn');return false;
+  }
+  closeModal();
+  if($('#app'))flushAutosave(true);
+  if(!kickoffUserMatch(fx))return false;
+  try{localStorage.setItem(LIVE_FIXTURE_KEY,JSON.stringify({seed:WORLD.seed,club:WORLD.userClub,key:preview.key}));}catch(e){}
+  return true;
+}
 function startUserMatch(fx){
+  if(CURMATCH){NAT_SCOPE=CURMATCH.national?'nation':null;VIEW='match';render();return false;}
+  return showPreMatch(fx);
+}
+function kickoffUserMatch(fx){
   if(CURMATCH&&currentMatchFixture()){NAT_SCOPE=CURMATCH.national?'nation':null;VIEW='match';render();return false;}
   if(!fx||fx.played||fx.day!==WORLD.day||!(fx.national?nationalFixtures():WORLD.fixtures).includes(fx)||!(fx.home===(fx.national?WORLD.userNation:WORLD.userClub)||fx.away===(fx.national?WORLD.userNation:WORLD.userClub))||!fx.national&&WORLD.needJob)return false;
   resetMatchSession(false);NAT_SCOPE=fx.national?'nation':null;
@@ -4822,6 +4966,7 @@ function vNationSquad(v){
   const T=ensureNationalTeam(nat),locked=nationalRosterLocked(nat),summary=el('div','sub');
   v.appendChild(el('h1','','🇺🇳 '+esc(nat)+' 国家队阵容'));
   v.appendChild(summary);nationScopeBar(v);
+  preMatchCard(v,true);
   const card=el('div','card');card.innerHTML='<h3>征召名单</h3><p class="hint">按球员国籍征召，租借期间也可入选。俱乐部停赛不影响国家队资格；国家队停赛仅在对应大赛生效。</p>';
   const search=el('input'),rows=el('div');
   search.type='search';search.placeholder='搜索球员姓名';search.setAttribute('aria-label','搜索国家队球员');
@@ -4853,16 +4998,31 @@ function vNationTactics(v){
   const nat=WORLD.userNation;if(!nat){NAT_SCOPE=null;vTactics(v);return;}
   if(renderLiveTeamGuard(v,true))return;
   const T=ensureNationalTeam(nat),model=nationalPreview(nat);v.appendChild(el('div','',`<h1>🇺🇳 ${esc(nat)} 国家队战术</h1><div class="sub">阵型、首发与临场调整独立于俱乐部保存</div>`));nationScopeBar(v);
+  preMatchCard(v,true);
   v.appendChild(el('div','hint',model.fixture?`下一场：${esc(NATIONAL_COMPS[model.fixture.comp].name)} · ${fmtDateShort(dateOf(model.fixture.day))} · ${esc(model.fixture.home)} vs ${esc(model.fixture.away)}（按本场征召与停赛名单排阵）`:'当前没有已排定的国家队比赛；以下为日常阵容。'));
   const box=el('div','card'),form=el('label','', '阵型 '),select=el('select');select.id='national-formation';select.innerHTML=Object.keys(FORMATIONS).map(k=>`<option value="${esc(k)}"${k===T.tactic.formation?' selected':''}>${esc(k)}</option>`).join('');select.onchange=e=>setNationalFormation(e.target.value);form.appendChild(select);box.appendChild(form);
   const best=el('button','sm','自动选择国家队首发');best.onclick=()=>{T.lineup=[];T.subs=[];markDirty();render();};box.appendChild(best);
   for(const [key,label,values]of [['mentality','心态',MENTALITY],['tempo','节奏',TEMPO_N],['press','逼抢',PRESS_N],['width','宽度',WIDTH_N]]){const row=el('label');row.style.cssText='display:block;margin:12px 0';row.innerHTML=`${label}：${esc(values[T.tactic[key]])} <input type="range" min="0" max="4" value="${T.tactic[key]}" style="width:100%" aria-label="国家队${label}">`;row.querySelector('input').onchange=e=>setNationalTactic(key,e.target.value);box.appendChild(row);}
   const pitch=el('div','national-pitch');pitch.style.cssText='position:relative;width:100%;max-width:420px;min-height:520px;aspect-ratio:3/4;margin:16px auto;border-radius:8px;background:repeating-linear-gradient(0deg,#12331f 0,#12331f 12.5%,#164026 12.5%,#164026 25%);border:2px solid #2c5e3c';
   pitch.innerHTML='<div style="position:absolute;left:0;right:0;top:50%;border-top:1px solid #ffffff55"></div>';
-  FORMATIONS[T.tactic.formation].forEach((slot,i)=>{const p=P(model.lineup[i]),d=el('button','fmt-slot'),slots=FORMATIONS[T.tactic.formation];const gap=Math.min(2*Math.min(slot[2],100-slot[2]),...slots.filter((q,j)=>j!==i&&Math.abs(q[1]-slot[1])<=6).map(q=>Math.abs(q[2]-slot[2])));d.style.cssText=`left:${slot[2]}%;top:${100-slot[1]}%;bottom:auto;width:min(68px,calc(${Math.max(12,gap)}% - 4px));padding:0;border:0;background:transparent;line-height:1;cursor:pointer`;d.innerHTML=`<div class="p">${POS_CN[slot[0]]}</div><div class="n">${p?esc(p.cn.split('·').pop()):'空缺'}</div><div class="fs" style="white-space:nowrap;font-size:10px">${p?ovr(p)+' · '+Math.round(p.condition)+'%':''}</div>`;d.setAttribute('aria-label','调整国家队首发'+(i+1));d.onclick=()=>{const sel=document.getElementById('national-slot-'+i);sel?.focus();sel?.scrollIntoView({block:'center',behavior:'smooth'});};pitch.appendChild(d);});box.appendChild(pitch);
+  FORMATIONS[T.tactic.formation].forEach((slot,i)=>{const p=P(model.lineup[i]),d=el('button','fmt-slot'),slots=FORMATIONS[T.tactic.formation];const gap=Math.min(2*Math.min(slot[2],100-slot[2]),...slots.filter((q,j)=>j!==i&&Math.abs(q[1]-slot[1])<=6).map(q=>Math.abs(q[2]-slot[2])));d.style.cssText=`left:${slot[2]}%;top:${100-slot[1]}%;bottom:auto;width:min(68px,calc(${Math.max(12,gap)}% - 4px));padding:0;border:0;background:transparent;line-height:1;cursor:pointer`;d.innerHTML=`<div class="p">${POS_CN[slot[0]]}</div><div class="n">${p?esc(p.cn.split('·').pop()):'空缺'}</div><div class="fs" style="white-space:nowrap;font-size:10px">${p?ovr(p)+' · '+Math.round(p.condition)+'%':''}</div>`;d.setAttribute('aria-label','调整国家队首发'+(i+1));d.onclick=()=>{const sel=document.getElementById('national-slot-'+i);if(sel){sel.open=true;sel.querySelector('summary').focus();sel.scrollIntoView({block:'center',behavior:'smooth'});}};pitch.appendChild(d);});box.appendChild(pitch);
   box.appendChild(el('p','hint','点击球场位置后，在下方选择首发；点击球员姓名查看完整属性。能力为 100 分制，单项属性为 20 分制。'));
-  const table=el('div');table.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:16px';
-  FORMATIONS[T.tactic.formation].forEach((s,i)=>{const row=el('label','',`首发${i+1} ${POS_CN[s[0]]} `),sel=el('select');sel.id='national-slot-'+i;sel.style.maxWidth='100%';sel.setAttribute('aria-label','国家队首发'+(i+1));const eligible=model.squad.filter(id=>model.players[id]?.injury<=0&&model.players[id].susp<=0);sel.innerHTML=`<option value="">空缺</option>`+eligible.map(id=>`<option value="${id}"${model.lineup[i]===id?' selected':''}>${esc(P(id).cn)} · ${POS_CN[P(id).pos]} · 能力 ${ovr(P(id))} · 适配 ${Math.round(posFit(P(id),s[0])*100)}%</option>`).join('');sel.onchange=e=>{setNationalStarter(i,e.target.value);render();};row.appendChild(sel);const p=P(model.lineup[i]);if(p)row.appendChild(el('div','hint',`${playerLink(p)} · ${nationalPlayerSummary(p)}`));table.appendChild(row);});box.appendChild(table);v.appendChild(box);
+  FORMATIONS[T.tactic.formation].forEach(([pos],i)=>{
+    const details=el('details','tac-national-options'),current=P(model.lineup[i]);
+    details.id='national-slot-'+i;
+    details.innerHTML=`<summary aria-label="国家队首发${i+1}">${POS_CN[pos]} · ${esc(current?.cn||'空缺')}</summary>`;
+    details.ontoggle=()=>{
+      if(!details.open||details.children.length>1)return;
+      const scroll=el('div','scroll');scroll.style.maxHeight='260px';
+      const eligible=model.squad.map(id=>model.players[id]).filter(p=>p&&p.injury<=0&&p.susp<=0);
+      eligible.sort((a,b)=>posFit(b,pos)-posFit(a,pos)||b.ca-a.ca);
+      scroll.innerHTML=eligible.map(p=>tacticPlayerRow(p,{fitFor:pos,selected:p.id===current?.id,action:`data-starter="${p.id}"`,button:'<button>选为首发</button>'})).join('');
+      scroll.onclick=e=>{const id=e.target.closest('[data-starter]')?.dataset.starter;if(id&&setNationalStarter(i,+id))render();};
+      details.appendChild(scroll);
+    };
+    box.appendChild(details);
+  });
+  v.appendChild(box);
   v.appendChild(el('div','card',`<h3>替补名单 <span class="hint">${model.subs.length}/${NATIONAL_BENCH_MAX}</span></h3><p>${model.subs.map(id=>`${playerLink(P(id))}（${POS_CN[P(id).pos]} · 能力 ${ovr(P(id))}）`).join('、')||'暂无可用替补'}</p><p class="hint">最多 ${NATIONAL_BENCH_MAX} 名替补，按当前征召名单、首发及伤停自动生成。旧届已锁定名单不自动增员。比赛可换人数仍按原赛事规则执行。</p>`));
 }
 
@@ -6104,22 +6264,8 @@ function posFit(p,pos){
 function positionEffect(p,pos){return 0.65+0.35*posFit(p,pos);}
 
 // ---------- 身价 / 工资 ----------
-/* ---- 球员价值（借 ZenGM value / valueCombineOvrPot 的思路） ----
-   valueCA = 「按表现修正的当前能力」与潜力按年龄合成，再向 ca 压回 K 倍。
-   身价、要价、AI 出价都吃它；排阵不吃（排阵不该看潜力）。 */
-const VALUE_K = 0.5;                                  // 2026-09-12 校准：24-28 岁桶身价中位 0.98，≤19 桶 1.0/95 分位 1.58
-function valueCombine(cur, pot, age){
-  if(age<=19) return .70*pot+.30*cur;
-  if(age<=21) return .60*pot+.40*cur;
-  if(age<=23) return .55*pot+.45*cur;
-  if(age<=24) return .45*pot+.55*cur;
-  if(age<=25) return .30*pot+.70*cur;
-  if(age<=26) return .15*pot+.85*cur;
-  if(age<=27) return .025*pot+.975*cur;
-  if(age<=30) return .93*cur;
-  if(age<=33) return .92*cur;
-  return .90*cur;
-}
+// 按表现修正能力，24 岁及以下计入部分潜力。年龄、合同和伤病各计一次。
+const VALUE_BASE=9.12e6, VALUE_PIVOT=70, VALUE_DOUBLE=5, VALUE_TOP=0.04, VALUE_CAP=200e6;
 // 表现折算到 CA 尺度。perfRaw 是单边指标（评分 6.7 以下一律 0，中位数只有 0.02），
 // 所以中性点取 0.08：普通人 −2，前 10% 的表现 +12 左右（显示尺度 +6）；本季出场不足 12 场按比例少信
 function perfCA(p){
@@ -6129,19 +6275,19 @@ function perfCA(p){
   return p.ca + (perfRaw(p)-0.08)*28*ww;
 }
 function valueCA(p){
-  const cur=perfCA(p), pot=Math.max(p.pa||p.ca, cur);
-  const comb=valueCombine(cur, pot, p.age!=null?p.age:26);
-  return p.ca + (comb-p.ca)*VALUE_K;
+  const cur=perfCA(p),pot=Math.max(p.pa||p.ca,cur),age=p.age??26;
+  const weight=age<=19?.45:age<=21?.35:age<=23?.2:age<=24?.1:0;
+  return cur+(pot-cur)*weight;
 }
 function calcValue(p){
-  const ca=valueCA(p), age=p.age;
-  let v = Math.pow(ca/10, 3.55) * 2200;
-  let ageF = age<=19?1.4: age<=22?1.5: age<=25?1.4: age<=28?1.1: age<=31?0.7: age<=33?0.35: 0.14;
-  v *= ageF;
-  const yrs = Math.max(0, p.contract - WORLD.season);
-  v *= yrs<=0?0.16: yrs===1?0.62: yrs===2?0.9: 1;
-  if(p.injury>0) v*=0.82;
-  return Math.max(3000, Math.round(v/1000)*1000);
+  const ability=valueCA(p)/2,age=p.age??26;
+  let v=VALUE_BASE*Math.pow(2,(ability-VALUE_PIVOT)/VALUE_DOUBLE)*(1+Math.max(0,ability-85)*VALUE_TOP);
+  const ageFactor=age<=20?1:age<=24?1.05:age<=27?1:age===28?.9:age===29?.8:age===30?.68:age===31?.55:age===32?.42:age===33?.32:age===34?.24:.16;
+  v*=ageFactor;
+  const years=Math.max(0,p.contract-WORLD.season);
+  v*=years<=0?.55:years===1?.8:years===2?.92:1;
+  if(p.injury>0)v*=.9;
+  return Math.min(VALUE_CAP,Math.max(1e4,Math.round(v/1e4)*1e4));
 }
 function calcWage(p, rep){
   let w = Math.pow(p.ca/10,3.0)*33 + rep*20;
@@ -6665,7 +6811,7 @@ function newWorld(seed, userClubEn){
   resetMatchSession(true);
   seedRng(seed); PID=1;
   WORLD={
-    ver:2, finV3:1, expandedLeagues2026:true, realRosterRatingsV2:true, pid:0, seed, season:2026, day:0, date:null,
+    ver:2, finV3:1, valueV3:1, expandedLeagues2026:true, realRosterRatingsV2:true, pid:0, seed, season:2026, day:0, date:null,
     players:{}, clubs:[], leagues:[], cups:[], euro:null, euroQual:null,
     userClub:0, news:[], inbox:[], transferLog:[], history:[],
     freeAgents:[], scoutReports:[], shortlist:[], worldNews:[],
@@ -6776,11 +6922,10 @@ function compTagCls(f){ return f.comp==="L"?"t-i": (f.comp==="C"||f.comp==="PO"?
 const C = id => WORLD.clubs[id];
 const UC = () => WORLD.clubs[WORLD.userClub];
 function money(n){
-  const a=Math.abs(n), s=n<0?"-":"";
-  if(a>=1e9) return s+"£"+(a/1e9).toFixed(2)+"B";
-  if(a>=1e6) return s+"£"+(a/1e6).toFixed(a>=1e7?1:2)+"M";
-  if(a>=1e3) return s+"£"+Math.round(a/1e3)+"K";
-  return s+"£"+Math.round(a);
+  const a=Math.abs(n),sign=n<0?"-":"";
+  if(a>=1e9)return sign+"£"+(a/1e9).toFixed(2)+"B";
+  if(a>=1e6)return sign+"£"+(a/1e6).toFixed(1)+"M";
+  return (a>=500?sign:"")+"£"+Math.round(a/1e3)+"K";
 }
 function ovr(p){ return Math.round(p.ca/2); }   // 0-100 概览值
 function caColor(ca){
@@ -6824,14 +6969,13 @@ function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+
 /* ---------- 赛季日历 ----------
    以 8 月第一个周六（≥6 日）为第 0 周的周六，每周一个周末联赛轮次。
    周中：周二 = 周六+3，周三 = 周六+4。
-   - 20 队联赛 38 轮：第 0–37 周；18 队联赛 34 轮：跳过第 12/19/20/30 周（冬歇等）
-   - 国内杯赛 6 轮：第 2/5/10/21/25/30 周周三，决赛第 38 周周六（中立场地）
-   - 欧战小组赛 6 轮：第 6/8/11/13/15/17 周（欧冠周二 / 欧联周三）
-   - 欧战淘汰赛：1/8 决赛 27 & 29 周，1/4 决赛 32 & 34 周，半决赛 35 & 37 周；
-     欧联决赛第 39 周周三，欧冠决赛第 40 周周六 */
+   国内杯决赛在第 41 周；欧战决赛随后。 */
 const EURO_KO_NAMES=["1/8决赛","1/4决赛","半决赛","决赛"];
 const CUP_ROUND_NAMES=["首轮","32强","16强","1/4决赛","半决赛","决赛"];
-const WEEKS_18_SKIP=[12,19,20,30];
+const INTL_WEEKS=[4,9,14,33];
+const LEAGUE_LAST_WEEK=40;
+const LEAGUE_MIDWEEKS=[1,7,12,16,18,20,24,31,23]; // 46 轮需要第 9 个周中。
+const MIN_REST_DAYS=2;
 const CUP_WEEKS=[2,5,10,21,25,30];
 const EURO_GROUP_WEEKS=[6,8,11,13,15,17];
 const EURO_KO_WEEKS=[[27,29],[32,34],[35,37]];
@@ -6839,15 +6983,102 @@ const EURO_KO_WEEKS=[[27,29],[32,34],[35,37]];
 function seasonStart(){ let s=0; while(dateOf(s).getDay()!==6 || dateOf(s).getDate()<6) s++; return s; }
 function satOf(w){ return WORLD.calStart + w*7; }
 
+function isInternationalBreak(day){
+  return INTL_WEEKS.some(w=>day>=satOf(w)&&day<=satOf(w)+4);
+}
+function teamBusyDays(ids,fixtures=WORLD.fixtures){
+  const teams=new Set(ids);
+  return new Set(fixtures.filter(f=>teams.has(f.home)||teams.has(f.away)).map(f=>f.day));
+}
+function isRestOk(day,ids,busy=teamBusyDays(ids)){
+  for(let offset=-MIN_REST_DAYS;offset<=MIN_REST_DAYS;offset++)if(busy.has(day+offset))return false;
+  return true;
+}
 function leagueRoundDates(rounds){
-  const weekends=Array.from({length:38},(_,week)=>week);
-  const breaks=rounds<38 ? WEEKS_18_SKIP.slice(0,38-rounds) : [];
-  const dates=weekends.filter(w=>!breaks.includes(w)).slice(0,rounds).map(satOf);
-  // 周二加赛避开国内杯、欧战的小组赛与淘汰赛周。最后一轮仍在附加赛之前。
-  const midweeks=[1,4,7,12,16,20,24,31];
-  for(const w of midweeks.slice(0,Math.max(0,rounds-38))) dates.push(satOf(w)+3);
-  if(dates.length!==rounds) throw Error('联赛轮次超出赛历容量：'+rounds);
-  return dates.sort((a,b)=>a-b);
+  const weekends=Array.from({length:LEAGUE_LAST_WEEK+1},(_,w)=>w).filter(w=>!INTL_WEEKS.includes(w));
+  const extra=LEAGUE_MIDWEEKS.slice(0,Math.max(0,rounds-weekends.length));
+  // 固定首、末轮；冬歇优先留三周，其他空周均匀分布且最多连续两周。
+  const memo=new Map();
+  function choose(w,left){
+    if(left===0)return w===LEAGUE_LAST_WEEK?{cost:0,weeks:[]}:null;
+    const key=w+':'+left;
+    if(memo.has(key))return memo.get(key);
+    const target=(rounds-left)*LEAGUE_LAST_WEEK/(rounds-1);
+    let best=null;
+    for(const next of weekends){
+      if(next<=w)continue;
+      const tail=choose(next,left-1);
+      if(!tail)continue;
+      const winter=w>=18&&next<=24;
+      const cost=tail.cost+Math.pow(next-target,2)+(next>=19&&next<=21?10:0)+1000*Math.pow(Math.max(0,next-w-(winter?4:3)),2);
+      if(!best||cost<best.cost)best={cost,weeks:[next,...tail.weeks]};
+    }
+    memo.set(key,best);
+    return best;
+  }
+  const weeks=rounds<weekends.length?[0,...choose(0,rounds-1).weeks]:weekends;
+  const dates=weeks.map(satOf).concat(extra.map(w=>satOf(w)+3)).sort((a,b)=>a-b);
+  if(dates.length!==rounds)throw Error('联赛轮次超出赛历容量：'+rounds);
+  return dates;
+}
+function euroReservedFixtures(ids){
+  const wanted=new Set(ids);
+  return Object.values(WORLD.euro||{}).flatMap(E=>{
+    if(E.stage==='F')return [];
+    if(E.stage==='K'&&E.ko?.round===3)return E.ko.ties.flatMap(t=>[t.a,t.b])
+      .filter(id=>wanted.has(id)).map(home=>({home,day:E.finalDay}));
+    const dates=[...E.kdays.flat(),E.finalDay].filter(day=>day>=WORLD.day);
+    return E.teams.filter(id=>wanted.has(id)).flatMap(home=>dates.map(day=>({home,day})));
+  });
+}
+function avoidLeagueSundayCollisions(){
+  const busy=new Set();
+  for(const f of [...WORLD.fixtures,...euroReservedFixtures(WORLD.clubs.map(c=>c.id))]){
+    busy.add(f.home+':'+f.day);
+    if(f.away!=null)busy.add(f.away+':'+f.day);
+  }
+  for(const f of WORLD.fixtures){
+    if(f.comp!=='L'||dateOf(f.day).getDay()!==0)continue;
+    if([f.home,f.away].some(id=>[1,2].some(delta=>busy.has(id+':'+(f.day+delta)))))f.day--;
+  }
+}
+function chooseCalendarDay(label,desired,min,max,ids,busy,allowed){
+  const candidates=Array.from({length:Math.max(0,max-min+1)},(_,i)=>i+min)
+    .filter(d=>allowed(d)&&!busy.has(d)).sort((a,b)=>Math.abs(a-desired)-Math.abs(b-desired)||b-a);
+  const day=candidates.find(d=>isRestOk(d,ids,busy));
+  if(day!=null)return day;
+  const fallback=candidates.find(d=>!busy.has(d-1)&&!busy.has(d+1))??candidates[0];
+  if(fallback!=null)console.warn(label+'：无法安排两天休息，改用第 '+fallback+' 天');
+  return fallback??null;
+}
+function planCalendarDays(label,preferred,min,max,ids,busy,allowed){
+  const candidates=Array.from({length:Math.max(0,max-min+1)},(_,i)=>min+i).filter(d=>allowed(d)&&!busy.has(d));
+  function select(dates,gap){
+    const result=[];
+    for(const [i,aim] of preferred.entries()){
+      const limit=dates[dates.length-preferred.length+i];
+      const low=result.length?result.at(-1)+gap:min;
+      const possible=dates.filter(d=>d>=low&&d<=limit&&dates.filter(n=>n>d&&n>=d+gap).reduce((last,n)=>
+        n>=last.at(-1)+gap?[...last,n]:last,[d]).length>=preferred.length-i);
+      if(!possible.length)return null;
+      result.push(possible.reduce((a,b)=>Math.abs(a-aim)<=Math.abs(b-aim)?a:b));
+    }
+    return result;
+  }
+  const strict=select(candidates.filter(d=>isRestOk(d,ids,busy)),MIN_REST_DAYS+1);
+  if(strict)return strict;
+  const fallback=select(candidates,1);
+  if(fallback)console.warn(label+'：无法为全部轮次安排两天休息');
+  return fallback;
+}
+function planMidweekClubDates(label,teams,preferred,minDay,reserved){
+  const busy=teamBusyDays(teams,[...WORLD.fixtures,...euroReservedFixtures(teams)]);
+  const overlap=Object.values(WORLD.clubCups||{}).filter(E=>['G','K'].includes(E.stage)&&E.teams.some(id=>teams.includes(id)));
+  for(const day of overlap.flatMap(E=>[...E.gdays,...(E.legDays?.flat()||E.kdays)]))busy.add(day);
+  if(label!=='世冠联赛'&&WORLD.wcl?.teams.some(id=>teams.includes(id)))for(const day of wclReservedDays())busy.add(day);
+  const latest=Math.min(satOf(40)+5,SEASON_DAYS-2);
+  return planCalendarDays(label,preferred,minDay,latest,teams,busy,d=>
+    !isInternationalBreak(d)&&[3,4].includes(dateOf(d).getDay())&&!reserved.has(d));
 }
 function buildSeason(){
   /* 营收预测缓存必须在这里作废。bridgeTiers 里降级队卖人会在本函数之前调
@@ -6861,6 +7092,7 @@ function buildSeason(){
   WORLD.nationalCups={};
   refreshNationalTeams();
   WORLD.calStart=seasonStart();
+  WORLD.calendarV4=1;
   // 联赛对象
   WORLD.leagues=LEAGUE_DEFS.map(d=>({
     lg:d.lg, nation:d.nation, tier:d.tier, name:d.name, short:d.short, price:d.price, prize:d.prize,
@@ -6875,6 +7107,7 @@ function buildSeason(){
   });
 
   // ---- 联赛 ----
+  const roundDates=new Map();
   WORLD.leagues.forEach(lg=>{
     if(lg.clubIds.length<2) return;
     const arg=NATIONS[lg.nation]?.code==='ARG'&&lg.tier===1;
@@ -6886,11 +7119,19 @@ function buildSeason(){
       all=[...half,...half.map(r=>r.map(m=>[m[1],m[0]]))];
       if(lg.groups[0].length===lg.groups[1].length){const cross=lg.groups[0].map((id,i)=>[id,lg.groups[1][i]]);all.push(cross,cross.map(([a,b])=>[b,a]));}
     }else{const half=roundRobin(shuffle([...lg.clubIds]));all=[...half,...half.map(r=>r.map(m=>[m[1],m[0]]))];}
-    const dates=leagueRoundDates(all.length);
+    if(!roundDates.has(all.length))roundDates.set(all.length,leagueRoundDates(all.length));
+    const dates=roundDates.get(all.length);
     all.forEach((rd,ri)=>{
       const day=dates[ri], weekend=dateOf(day).getDay()===6;
       rd.forEach(([h,a])=>{
-        const d=day+(weekend && rnd()<0.28 ? 1 : 0);
+        const sunday=weekend&&rnd()<0.28;
+        let d=day+(sunday&&ri<all.length-1?1:0);
+        // 把极小联赛的一场分到过长空档中，保留轮次数、末轮和国家队窗口。
+        const gap=dates[ri+1]-day;
+        if(rd.length>1&&h===rd[0][0]&&gap>21&&!(day>=satOf(18)&&dates[ri+1]<=satOf(24))){
+          const split=day+([14,7].find(offset=>!isInternationalBreak(day+offset))||0);
+          if(split>day)d=split;
+        }
         WORLD.fixtures.push({day:d,home:h,away:a,comp:"L",lg:lg.lg,round:ri+1,played:false,hg:0,ag:0});
       });
     });
@@ -6901,7 +7142,7 @@ function buildSeason(){
   WORLD.cups=NATIONS.map((nat,ni)=>{
     const ids=WORLD.clubs.filter(c=>c.nation===ni).map(c=>c.id);
     const rounds=ids.length<2?0:Math.ceil(Math.log2(ids.length));
-    const dates=[satOf(0)+4,...CUP_WEEKS.map((w,i)=>i<5?satOf(w)+4:satOf(38))];
+    const dates=[satOf(0)+4,...CUP_WEEKS.map((w,i)=>i<5?satOf(w)+4:satOf(41))];
     const days=rounds?dates.slice(-rounds):[], roundNames=rounds?(rounds>6?["资格轮",...CUP_ROUND_NAMES]:CUP_ROUND_NAMES.slice(-rounds)):[];
     return {nation:ni,name:nat.cup,roundNames,days,cur:0,alive:ids,byes:[],results:[],winner:ids.length===1?ids[0]:null,inactive:!ids.length,bracketV2:1,formatVersion:3};
   });
@@ -6913,6 +7154,7 @@ function buildSeason(){
   WORLD.playoffs=makePlayoffs();
   // ---- 欧战 ----
   buildEuro();
+  avoidLeagueSundayCollisions();
   WORLD.cups.forEach(cup=>{cup.calendarV3=1;scheduleCupRound(cup);});
   runWorldChampionsLeague(WORLD.season);
   buildClubCups();
@@ -7073,7 +7315,14 @@ function promotionStart(po,pi,today){
 function promotionRoundSpec(po,r){
   const kind=po.rules.fmt,A=po.pool,U=po.upperSeeds,prev=po.rounds[r-1]?.ties||[],W=prev.map(t=>t.w),sorted=x=>x.slice().sort((a,b)=>po.seed[a]-po.seed[b]);
   const pair=(a,b)=>po.seed[a]<=po.seed[b]?[a,b]:[b,a];
-  const sp=(name,legs,ties,tieBreak='pens',extraTime=true,neutral=false)=>({name,legs,ties,tb:tieBreak,neutral,days:[satOf(37)+r*6+1,satOf(37)+r*6+4],matchRules:{extraTime,tieBreak,extraSub:false,windows:null}});
+  const sp=(name,legs,ties,tieBreak='pens',extraTime=true,neutral=false)=>{
+    const shortMay=WORLD.calendarV4&&WORLD.euro.CL.finalDay-satOf(LEAGUE_LAST_WEEK)<=12;
+    const compact=WORLD.calendarV4&&legs===2&&(
+      ['sco','ned','scoLow','ita','arg','fra','fra3'].includes(kind)||kind==='bel'&&r===1||
+      shortMay&&(['eng6','kor','kor26','tur'].includes(kind)||r===0&&['esp','bel'].includes(kind)));
+    const start=WORLD.calendarV4?satOf(LEAGUE_LAST_WEEK)+1:satOf(37)+r*6+1;
+    return {name,legs:compact?1:legs,ties,tb:tieBreak,neutral,days:[start,start+3],matchRules:{extraTime,tieBreak,extraSub:false,windows:null}};
+  };
   const four=(legs=2,finalLegs=1,tb='pens',et=true)=>r===0?sp('半决赛',legs,[[A[0],A[3]],[A[1],A[2]]],tb,et):r===1?sp('决赛',finalLegs,[pair(W[0],W[1])],tb,et,finalLegs===1&&kind!=='jpn'):null;
   if(kind==='four'||kind==='bel'||kind==='saudi'||kind==='esp')return four(kind==='saudi'?1:2,kind==='bel'||kind==='esp'?2:1,kind==='esp'?'seed':'pens');
   if(kind==='jpn'){
@@ -7269,7 +7518,11 @@ function seasonReadyToSettle(){
 }
 function promotionDescription(p){
   const details={closed:p.note,direct:p.note||'按最终排名直接升降级。',eng6:'第3–8名：5v8、6v7单场；胜者挑战第3、4名，两回合半决赛，单场中立决赛。',four:'直升名额后的四队参加，两回合半决赛、单场中立决赛，加时后点球。',nat6:'第2–7名：4v7、5v6先赛，胜者挑战第3、2名；各轮均单场，决赛中立场地。',esp:'第3–6名，半决赛与决赛两回合，总分平先加时，再按联赛排名。',ita:'第3–8名；5v8、6v7单场预选赛，两回合半决赛与决赛。第3领先第4至少15分直接升级。',itaplayout:p.note,barrage:'下级下一名对上级直接降级区之前一名，两回合，加时后点球。',fra:'第4、5名先赛，胜者挑战第3名；两轮单场直接点球，再与上级倒数第3名踢两回合。',fra3:'第3–6名单场半决赛及决赛，胜者与法乙倒数第3名踢两回合。',ned:'预备队无升级资格；四个阶段冠军及积分榜顺延共六队，经过三轮两回合，上级倒数第3名从半决赛加入。',sco:'第3、4名两回合，胜者挑战第2名，再与上级倒数第2名两回合决胜。',scoLow:'下级第2–4名与上级倒数第2名，两回合半决赛及决赛。',bel:'第2–5名争第二席，半决赛和决赛均两回合。',bra:'第3对第6、第4对第5，各踢两回合，两组胜者分别升级，无额外决赛；总分平按常规赛排名。',rus:'上级倒数第4对下级第4、倒数第3对第3，两组独立的两回合升降级赛。',jpn:'第3–6名具备牌照者参加，不向第7名顺延；各轮单场，90分钟平按联赛排名。',saudi:'第3–6名参加单场半决赛、决赛，加时后点球。',tur:'第3名直接入决赛；4v7、5v6单场，胜者两回合半决赛，最后单场中立决赛。',arg:p.note,kor26:'2026过渡届：金泉尚武降级；K2前2直升，3–6名决出第三席；若金泉非末名，决赛负队再对K1末名。K1净增2队。',kor:'下级冠军直升；第4、5名胜者挑战第3名，再与第2名分别对上级倒数第3、第2名。',spanishGroups:p.note};
-  return (p.fmt==='closed'?'':`直接升级 ${p.auto} 席${p.fmt==='arg'?'（两席均由决赛产生）':''}。`)+(details[p.fmt]||p.note||'');
+  const text=(p.fmt==='closed'?'':`直接升级 ${p.auto} 席${p.fmt==='arg'?'（两席均由决赛产生）':''}。`)+(details[p.fmt]||p.note||'');
+  if(!WORLD.calendarV4)return text;
+  const shortMay=WORLD.euro.CL.finalDay-satOf(LEAGUE_LAST_WEEK)<=12;
+  const compact=['sco','ned','scoLow','ita','arg','fra','fra3','bel'].includes(p.fmt)||shortMay&&['eng6','kor','kor26','tur','esp','bel'].includes(p.fmt);
+  return compact?text+' 本季日期较紧，部分淘汰轮次采用单场。':text;
 }
 function promotionCard(po){
   const card=el('div','card');card.innerHTML=`<h3>${esc(po.name)}</h3>`;card.appendChild(el('div','hint',promotionDescription(po.rules)));
@@ -7362,24 +7615,34 @@ function poRoundSpec(po, r){
 }
 // 找一个两队前后两天都没比赛的日子（杯赛决赛、欧战决赛可能撞上）
 function seasonDayLimit(w=WORLD){return Math.max(SEASON_DAYS,Math.min(399,w?.promotionEndDay||SEASON_DAYS));}
-function poFreeDay(d,ids,pending=[]){
+function poFreeDay(d,ids,pending=[],remaining=0){
+  if(WORLD.calendarV4){
+    const busy=teamBusyDays(ids,[...WORLD.fixtures,...pending,...euroReservedFixtures(ids)]);
+    const latest=Math.min(SEASON_DAYS-1,WORLD.euro.CL.finalDay-1)-remaining*2;
+    return chooseCalendarDay('升降级附加赛',d,d,latest,ids,busy,day=>!isInternationalBreak(day)&&!nationalReservedDays().includes(day));
+  }
   const busy=dd=>nationalReservedDays().some(x=>Math.abs(x-dd)<=2)||clubCupReservedDays(ids).some(x=>Math.abs(x-dd)<=2)||(WORLD.wcl?.teams.some(id=>ids.includes(id))&&wclReservedDays().some(x=>Math.abs(x-dd)<=2))||[...WORLD.fixtures,...pending].some(f=>(ids.includes(f.home)||ids.includes(f.away))&&Math.abs(f.day-dd)<=2);
   for(;d<399;d++)if(!busy(d))return d;
   return null;
 }
 function poSchedule(po,pi,r,today){
   const sp=poRoundSpec(po,r);if(!sp)return false;
+  // 为尚未抽出对阵的后续轮次预留至少两天；有空间时仍优先安排两天完整休息。
+  const rounds={arg:4,eng6:3,nat6:3,ita:3,fra:3,fra3:3,sco:3,ned:3,tur:3,kor:3,kor26:3,
+    four:2,bel:2,saudi:2,esp:2,jpn:2,scoLow:2};
+  const futureRounds=WORLD.calendarV4?Math.max(0,(rounds[po.rules?.fmt]||1)-r-1):0;
   const existing=WORLD.fixtures.filter(f=>f.comp==='PO'&&f.po===pi&&f.round===r+1);
   if(existing.length){po.calendarError='本轮已有赛程，保留原记录';return false;}
   const R={name:sp.name,legs:sp.legs,tb:sp.tb,neutral:!!sp.neutral,rulesVersion:po.rules?4:3,matchRules:sp.matchRules,ties:sp.ties.map(([a,b],i)=>({a,b,w:null,neutral:!!sp.neutral||!!sp.neutralTies?.includes(i),...(sp.tieRules?.[i]?{matchRules:sp.tieRules[i]}:{})}))},pending=[];
   for(let ti=0;ti<R.ties.length;ti++){
     const t=R.ties[ti],ids=[t.a,t.b];if(t.a==null||t.b==null||t.a===t.b){po.calendarError='缺少合法参赛队';return false;}
-    const d1=poFreeDay(Math.max(sp.days[0],today+2),ids,pending);if(d1==null){po.calendarError='本赛季剩余日期不足，已暂停结算';return false;}
+    const remaining=futureRounds+(WORLD.calendarV4&&R.legs===2?1:0);
+    const d1=poFreeDay(Math.max(sp.days[0],today+(WORLD.calendarV4?1:2)),ids,pending,remaining);if(d1==null){po.calendarError='本赛季剩余日期不足，已暂停结算';return false;}
     const common={comp:'PO',po:pi,round:r+1,tie:ti,played:false,hg:0,ag:0,pens:null};
     if(R.legs===1){pending.push({...common,day:d1,home:t.a,away:t.b,leg:1,neutral:t.neutral});t.days=[d1];}
     else{
       pending.push({...common,day:d1,home:t.b,away:t.a,leg:1});
-      const d2=poFreeDay(Math.max(sp.days[1],d1+3),ids,pending);if(d2==null){po.calendarError='本赛季剩余日期不足，已暂停结算';return false;}
+      const d2=poFreeDay(Math.max(sp.days[1],d1+(WORLD.calendarV4?2:3)),ids,pending,futureRounds);if(d2==null){po.calendarError='本赛季剩余日期不足，已暂停结算';return false;}
       pending.push({...common,day:d2,home:t.a,away:t.b,leg:2});t.days=[d1,d2];
     }
   }
@@ -7572,11 +7835,19 @@ function scheduleCupRound(cup){
   if(cup.winner!=null||cup.cur>=cup.days.length)return;
   const pool=shuffle([...cup.alive]),size=2**Math.ceil(Math.log2(Math.max(2,pool.length)));
   cup.byes=pool.splice(0,size-pool.length);
-  const legs=domesticCupLegs(cup),first=cupFreeDay(cup,cup.days[cup.cur],cup.alive),isFinal=pool.length+cup.byes.length===2;
-  const dates=[first];
-  if(legs===2)dates.push(cupFreeDay(cup,first+3,cup.alive,null,first+3));
-  cup.days[cup.cur]=dates.at(-1);
-  for(let i=0;i<pool.length;i+=2)for(let l=0;l<legs;l++)WORLD.fixtures.push({day:dates[l],home:pool[i+(l?1:0)],away:pool[i+(l?0:1)],comp:'C',nation:cup.nation,round:cup.cur+1,...(legs===2?{leg:l+1,tie:i/2}:{}),played:false,hg:0,ag:0,pens:null,neutral:isFinal});
+  const legs=domesticCupLegs(cup),isFinal=pool.length+cup.byes.length===2;
+  const desired=cup.days[cup.cur];
+  const legacy= !WORLD.calendarV4;
+  const legacyFirst=legacy?cupFreeDay(cup,desired,cup.alive):null;
+  const legacySecond=legacy&&legs===2?cupFreeDay(cup,legacyFirst+3,cup.alive,null,legacyFirst+3):null;
+  let lastDay=0;
+  for(let i=0;i<pool.length;i+=2){
+    const ids=pool.slice(i,i+2),first=legacyFirst??cupFreeDay(cup,desired,ids);
+    const dates=legs===2?[first,legacySecond??cupFreeDay(cup,first+7,ids,null,first+3)]:[first];
+    lastDay=Math.max(lastDay,dates.at(-1));
+    for(let l=0;l<legs;l++)WORLD.fixtures.push({day:dates[l],home:ids[l],away:ids[1-l],comp:'C',nation:cup.nation,round:cup.cur+1,...(legs===2?{leg:l+1,tie:i/2}:{}),played:false,hg:0,ag:0,pens:null,neutral:isFinal});
+  }
+  cup.days[cup.cur]=lastDay;
   WORLD.fixtures.sort((a,b)=>a.day-b.day);
 }
 function cupPrize(cup, roundIdx){
@@ -7687,7 +7958,7 @@ function buildEuro(){
     const E={ code, name:def.name, short:def.short, teams:ids, qualification:q.sources[code], groups:drawGroups(ids),
       gtable:{}, stage:"G", gdays:EURO_GROUP_WEEKS.map(w=>satOf(w)+(code==="CL"?3:4)),
       kdays:EURO_KO_WEEKS.map(([a,b])=>[satOf(a)+(code==="CL"?3:4), satOf(b)+(code==="CL"?3:4)]),
-      finalDay: code==="CL"? satOf(40) : satOf(39)+4,
+      finalDay: code==="CL"?Math.min(satOf(42),SEASON_DAYS-2):Math.min(satOf(41)+4,Math.min(satOf(42),SEASON_DAYS-2)-1),
       ko:null, results:[], winner:null };
     ids.forEach(id=>{ E.gtable[id]={p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}; C(id).euro=code;
       addMoney(C(id), def.prize.enter, def.short+"参赛奖金"); });
@@ -7722,7 +7993,15 @@ function euroApplyGroupResult(E, fx){
 }
 // 欧战淘汰赛：两回合，总分平先加时，仍平再点球；不计客场进球
 function euroScheduleKO(E, pairs, roundIdx){
-  const [d1,d2]=E.kdays[roundIdx];
+  let [d1,d2]=E.kdays[roundIdx];
+  if(WORLD.calendarV4){
+    const ids=pairs.flat(),busy=teamBusyDays(ids);
+    const allowed=d=>!isInternationalBreak(d);
+    d1=chooseCalendarDay(E.name,d1,Math.max(WORLD.day+1,d1-2),d1+2,ids,busy,allowed)??d1;
+    busy.add(d1);
+    d2=chooseCalendarDay(E.name,d2,Math.max(d1+3,d2-2),d2+2,ids,busy,allowed)??d2;
+    E.kdays[roundIdx]=[d1,d2];
+  }
   E.ko={round:roundIdx, ties:pairs.map(([a,b])=>({a,b}))};
   pairs.forEach(([a,b],ti)=>{
     // a 先主场
@@ -7900,17 +8179,29 @@ function playerScore(p,pos){
   const sh=0.85+0.15*(p.sharp/100);
   return p.ca*fit*cond*mor*sh;
 }
-// 只修补名单：踢掉已离队/伤停的人，补上空缺，替补席补到 9 人，
-// 其余保持玩家自己的安排不动（转会、解约时用这个，别用 autoPickLineup）
-function repairLineup(club,strict){
+function clubBenchLimit(club){
+  return Number.isInteger(club.benchSize)?clamp(club.benchSize,0,BENCH_MAX):BENCH_MAX;
+}
+// 赛前只补伤停造成的替补缺口。玩家主动留空的席位仍保留。
+function repairLineup(club,strict,opponentId,preserveBench=false){
   // 注意用 squad 判在队与否：transferPlayer 里 clubId 是后设置的，只查 clubId 会漏掉刚卖掉的人
   const inSquad=new Set(club.squad);
-  const ok=id=>{ const p=P(id); return p && inSquad.has(id) && (!strict||p.clubId===club.id) && (!strict || p.injury<=0 && p.susp<=0); };
+  const ok=id=>{ const p=P(id); return p && inSquad.has(id) && (!strict||p.clubId===club.id) && (!strict || p.injury<=0 && p.susp<=0) && !(p.loan&&p.loan.owner===opponentId); };
   const slots=FORMATIONS[club.tactic.formation];
-  if(!club.lineup || club.lineup.length!==slots.length){ autoPickLineup(club); return; }
+  if(!club.lineup || club.lineup.length!==slots.length){
+    if(!strict){autoPickLineup(club);return;}
+    club.lineup=Array(slots.length).fill(null);
+  }
+  const before=club.lineup,originalBench=new Set(club.subs||[]),reasons=[];
+  const absence=id=>{
+    const p=P(id);
+    if(!p||!inSquad.has(id)||p.clubId!==club.id||p.loan&&p.loan.owner===opponentId)return null;
+    return p.injury>0?"受伤":p.susp>0?"停赛":null;
+  };
+  if(preserveBench)for(const id of originalBench){const reason=absence(id);if(reason)reasons.push(reason);}
   const used=new Set();
-  club.lineup=club.lineup.map(id=> ok(id)&&!used.has(id)? (used.add(id),id) : null);
-  club.subs=(club.subs||[]).filter(id=> ok(id) && !used.has(id) && (used.add(id),true));
+  club.lineup=before.map(id=> ok(id)&&!used.has(id)? (used.add(id),id) : null);
+  club.subs=[...originalBench].filter(id=> ok(id) && !used.has(id) && (used.add(id),true));
   // 首发缺口也可由已在替补席的球员补上，避免17人时10名首发+7名替补卡住补位。
   club.subs.forEach(id=>used.delete(id));
   const pool=club.squad.filter(id=>ok(id)&&!used.has(id));
@@ -7919,17 +8210,23 @@ function repairLineup(club,strict){
     if(club.lineup[i]!=null) return;
     let best=null,bs=-1;
     pool.forEach(id=>{ if(used.has(id))return; const sc=playerScore(P(id),sl[0]); if(sc>bs){bs=sc;best=id;} });
-    if(best!=null){ used.add(best); club.lineup[i]=best; }
+    if(best!=null){
+      used.add(best);club.lineup[i]=best;
+      if(preserveBench&&originalBench.has(best)){const reason=absence(before[i]);if(reason)reasons.push(reason);}
+    }
   });
-  club.subs=club.subs.filter(id=>!used.has(id)).slice(0,BENCH_MAX);
+  const cap=clubBenchLimit(club);
+  club.subs=club.subs.filter(id=>!used.has(id)).slice(0,cap);
+  const limit=preserveBench?Math.min(cap,club.subs.length+reasons.length):cap;
+  if(club.subs.length>=limit)return reasons;
   club.subs.forEach(id=>used.add(id));
-  // 替补席补到 9 人，优先保证有一个门将
   const rest=club.squad.filter(id=>ok(id)&&!used.has(id)).sort((a,b)=>P(b).ca-P(a).ca);
   if(!club.subs.some(id=>P(id).pos==="GK")){
     const gk=rest.find(id=>P(id).pos==="GK");
-    if(gk && club.subs.length<BENCH_MAX){ club.subs.push(gk); used.add(gk); }
+    if(gk){club.subs.push(gk);used.add(gk);}
   }
-  for(const id of rest){ if(club.subs.length>=BENCH_MAX) break; if(used.has(id)) continue; club.subs.push(id); used.add(id); }
+  for(const id of rest){if(club.subs.length>=limit)break;if(!used.has(id))club.subs.push(id);}
+  return reasons;
 }
 // 排阵评分：mode 决定体能权重
 //  best   最佳推荐——能力×位置×状态×士气×体能，选最强
@@ -7946,6 +8243,7 @@ function lineupScore(p,pos,mode){
   return p.ca*fit*cond*mor*sh;
 }
 function autoPickLineup(club, mode){
+  delete club.benchSize;
   mode=mode||"best";
   const slots=FORMATIONS[club.tactic.formation];
   const avail=club.squad.filter(id=>{const p=P(id); return p.injury<=0 && p.susp<=0;});
@@ -7967,7 +8265,7 @@ function autoPickLineup(club, mode){
     if(best!=null){ used.add(best); lineup[si]=best; }
   }
   club.lineup=lineup;
-  // 替补最多 9 人：保证 1 门将；替补轮换模式下替补席取最佳首发里的人（让主力坐替补席）
+  // 补满替补席，优先保证有一名门将；替补轮换模式下替补席取最佳首发里的人（让主力坐替补席）
   const restIds=avail.filter(id=>!used.has(id) && !exclude.has(id));
   restIds.sort((a,b)=>P(b).ca-P(a).ca);
   const subs=[];
@@ -7975,7 +8273,7 @@ function autoPickLineup(club, mode){
   if(mode==="subs" && !gk){ gk=avail.find(id=>exclude.has(id) && P(id).pos==="GK"); }
   if(gk){subs.push(gk);used.add(gk);}
   for(const id of restIds){ if(subs.length>=BENCH_MAX)break; if(used.has(id))continue; subs.push(id); used.add(id); }
-  // 替补轮换：替补席优先补最佳首发里剩下的主力（凑满9人坐板凳）
+  // 替补轮换：替补席优先补最佳首发里剩下的主力（补满替补席）
   if(mode==="subs" && subs.length<BENCH_MAX){
     const main=avail.filter(id=>exclude.has(id) && !used.has(id)).sort((a,b)=>P(b).ca-P(a).ca);
     for(const id of main){ if(subs.length>=BENCH_MAX)break; subs.push(id); used.add(id); }
@@ -8089,21 +8387,9 @@ function createMatch(homeId, awayId, opts){
     const savedClub=M.national?null:C(cid);
     const club=M.national?nationalTeamModel(M,cid,side):{...savedClub,lineup:[...savedClub.lineup],subs:[...savedClub.subs]};
     const oppId = side===0 ? awayId : homeId;
-    if(!M.national)repairLineup(club,true);
-    // 不能对阵母队条款：租借球员对阵母队时不能上场，用替补顶替（局部数组，不改持久阵容）
-    let lu = club.lineup.slice();
-    const banned = lu.map((pid,i)=>!M.national && pid!=null && P(pid) && P(pid).loan && P(pid).loan.owner===oppId ? i : -1).filter(i=>i>=0);
-    if(banned.length){
-      banned.forEach(slotIdx=>{
-        const used=new Set(lu.filter((id,i)=>i!==slotIdx && !banned.includes(i)));
-        const want=FORMATIONS[club.tactic.formation][slotIdx][0];
-        const pool=club.squad.filter(id=>{
-          const q=P(id); return q && !used.has(id) && !lu.some((x,i)=>i!==slotIdx&&x===id)
-            && q.injury<=0 && q.susp<=0 && !(q.loan&&q.loan.owner===oppId);
-        }).sort((a,b)=>playerScore(P(b),want)-playerScore(P(a),want));
-        lu[slotIdx]=pool.length?pool[0]:null;
-      });
-    }
+    // 伤停及对阵母队的限制与赛前预览使用同一套排阵规则。
+    if(!M.national)repairLineup(club,true,oppId,side===M.userSide||Number.isInteger(club.benchSize));
+    const lu=club.lineup;
     const slots=FORMATIONS[club.tactic.formation];
     const arr=[];
     lu.forEach((pid,i)=>{
@@ -9837,13 +10123,12 @@ function askingPrice(p){
   const same=c.squad.map(i=>P(i)).filter(q=>q.pos===p.pos).sort((a,b)=>b.ca-a.ca);
   const isKey = same.indexOf(p)===0;
   let mult = 1.04 + (isKey?0.28:0) + c.rep/520;          // 年轻/表现溢价已进身价（valueCA）
-  const yrs=p.contract-WORLD.season;
-  if(yrs<=0) mult*=0.30; else if(yrs===1) mult*=0.66;
   if(p.morale<40) mult*=0.86;
   if(p.injury>20) mult*=0.80;
-  if(p.age<=21 && p.pa>=150) mult *= 1.35 + (p.pa-150)/100;   // 少年天才：俱乐部知道手里是什么
+  if(p.age<=21 && p.pa>=150) mult *= 1.15 + (p.pa-150)/200;
   if(p.listed && p.clubId!==WORLD.userClub) mult*=0.85; // AI 挂牌 → 折价
-  return Math.max(5000, Math.round(base*mult/1000)*1000);
+  const keyFloor=isKey&&p.contract-WORLD.season===1?base:0;
+  return Math.max(5000,keyFloor,Math.round(base*mult/1000)*1000);
 }
 // 必须是确定性的：报价弹窗里展示的要求，与提交时校验的要求要完全一致
 function wageDemand(p, club){
@@ -10441,6 +10726,7 @@ function bigTransferNews(p, from, to, fee){
   news(`转会：${p.cn} 加盟 ${to.cn}`,
     `${to.cn} 以 ${money(fee)} 从 ${from?from.cn:"自由市场"} 签下 ${POS_CN[p.pos]} ${p.cn}（${p.age} 岁，能力 ${ovr(p)}）${perfIndex(p)>=0.5?"，他近期状态火热":""}。`,"info");
 }
+const AI_TRANSFER_BUDGET_SHARE=0.75;
 function aiTransferRound(tries){
   const u=UC();
   if(tries==null) tries = isDeadline()? ri(6,10) : ri(2,5);
@@ -10448,7 +10734,8 @@ function aiTransferRound(tries){
     const buyer=WORLD.clubs[Math.floor(rnd()*WORLD.clubs.length)];
     if(buyer.id===u.id) continue;
     if(buyer.squad.length>=29) continue;
-    const budget=clubSpend(buyer);
+    // AI 为赛季内其他支出保留余量；玩家可用资金及财政准入规则沿用原口径。
+    const budget=clubSpend(buyer)*AI_TRANSFER_BUDGET_SHARE;
     if(budget<50000) continue;
     const need=squadNeed(buyer);
     const r0=rnd();
@@ -12141,6 +12428,10 @@ function clubCupHistory(code){
 }
 function clubCupReservedDays(ids){return Object.values(WORLD.clubCups||{}).filter(E=>['G','K'].includes(E.stage)&&(!ids||E.teams.some(id=>ids.includes(id)))).flatMap(E=>[...E.gdays,...(E.legDays?.flat()||E.kdays)]);}
 function clubCupPlanDays(teams,count,minDay,early){
+  if(WORLD.calendarV4){
+    const weeks=early?[1]:count===1?[38]:count===2?[34,38]:Array.from({length:count},(_,i)=>3+Math.round(i*35/(count-1)));
+    return planMidweekClubDates('洲际俱乐部赛事',teams,weeks.map(w=>satOf(w)+4),minDay,new Set(WORLD.cups.flatMap(c=>c.days)));
+  }
   const reserved=new Set([...Object.values(WORLD.euro||{}).flatMap(E=>[...E.gdays,...E.kdays.flat(),E.finalDay]),...WORLD.cups.flatMap(c=>c.days),...wclReservedDays(),...clubCupReservedDays(),...nationalReservedDays()]),days=[];
   const latest=SEASON_DAYS-2,preferred=early?[12]:count===2?[245,280]:Array.from({length:count},(_,i)=>35+Math.round(i*245/Math.max(1,count-1)));
   for(let i=0;i<count;i++){
@@ -12538,6 +12829,11 @@ function wclReservedDays(){
   return E && ["G","K"].includes(E.stage)?[...E.gdays,...E.kdays]:[];
 }
 function wclPlanDays(teams,count,minDay){
+  if(WORLD.calendarV4){
+    const weeks=[2,6,10,15,18,22,27,32,39];
+    const preferred=Array.from({length:count},(_,i)=>satOf(weeks[Math.round(i*(weeks.length-1)/Math.max(1,count-1))])+4);
+    return planMidweekClubDates('世冠联赛',teams,preferred,minDay,new Set(WORLD.cups.flatMap(c=>c.days)));
+  }
   const reserved=new Set([
     ...Object.values(WORLD.euro||{}).flatMap(E=>[...E.gdays,...E.kdays.flat(),E.finalDay]),
     ...WORLD.cups.flatMap(c=>c.days),...clubCupReservedDays(),...nationalReservedDays()
@@ -13564,6 +13860,16 @@ function poGame(a,b){
    游戏流程控制
    ========================================================= */
 let CURMATCH=null;      // 正在进行的用户比赛
+let PREMATCH=null;      // 赛前确认的页面状态
+const LIVE_FIXTURE_KEY='touchline-live-fixture';
+function restoreLiveFixture(){
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(LIVE_FIXTURE_KEY));}catch(e){return false;}
+  if(saved?.seed!==WORLD.seed||saved?.club!==WORLD.userClub)return false;
+  const fx=[...WORLD.fixtures,...nationalFixtures()].find(f=>validPreMatchFixture(f)&&JSON.stringify(fixtureIdentity(f))===saved.key);
+  if(!fx)return false;
+  return kickoffUserMatch(fx);
+}
 
 
 function userFixtureOn(day){
@@ -13892,6 +14198,7 @@ function renderTop(){
 let LAST_VIEW=null;
 function render(dirty=true){
   if(dirty) markDirty();
+  syncInstallHint();
   // 待业状态：显示应聘界面
   if(WORLD.needJob&&!(CURMATCH?.national&&VIEW==="match")&&VIEW!=="nation"&&!(WORLD.userNation&&NAT_SCOPE==="nation"&&["squad","tactics"].includes(VIEW))){ renderJobHunt(); return; }
   renderNav(); renderTop();
@@ -13975,7 +14282,7 @@ function makeTable(cols, rows, opts){
   const t=el("table");
   const thead=el("thead"); const tr=el("tr");
   cols.forEach(c=>{
-    const th=el("th",(c.nos?"nos":"")+(c.mh?" mh":""),c.h);
+    const th=el("th",(c.nos?"nos":"")+(c.mh?" mh":"")+(c.pin?" pin-name":""),c.h);
     if(c.cls) th.style.textAlign=c.cls==="num"?"right":c.cls==="ctr"?"center":"left";
     if(!c.nos) th.onclick=()=>{ if(SORT.k===c.k) SORT.d*=-1; else {SORT.k=c.k;SORT.d=c.desc===false?1:-1;} opts.rerender?opts.rerender():render(false); };
     if(SORT.k===c.k) th.innerHTML=c.h+(SORT.d<0?" ▾":" ▴");
@@ -13989,13 +14296,15 @@ function makeTable(cols, rows, opts){
   const tb=el("tbody");
   const data=opts.presorted?rows:sortedRows(cols,rows);
   // 一次解析整页表格，避免每个单元格单独 innerHTML 带来的反复解析与节点分配。
-  tb.innerHTML=data.map((r,i)=>`<tr${opts.onRow?' class="clickable"':''}>${cols.map(c=>`<td class="${c.cls||""}${c.mh?" mh":""}">${c.r(r,i)}</td>`).join("")}</tr>`).join("");
+  tb.innerHTML=data.map((r,i)=>`<tr${opts.onRow?' class="clickable"':''}>${cols.map(c=>`<td class="${c.cls||""}${c.mh?" mh":""}${c.pin?" pin-name":""}">${c.r(r,i)}</td>`).join("")}</tr>`).join("");
   [...tb.children].forEach((row,i)=>{
     if(opts.onRow)row.onclick=()=>opts.onRow(data[i]);
     if(opts.rowStyle)opts.rowStyle(row,data[i],i);
   });
   t.appendChild(tb);
-  const wrap=el("div","tw"); wrap.appendChild(t);
+  const wrap=el("div",opts.scrollHint?"tw "+opts.scrollHint:"tw");
+  if(opts.scrollHint){wrap.tabIndex=0;wrap.setAttribute("aria-label",opts.scrollHint==="roster-scroll"?"阵容表，可横向滚动查看其他数据":"转会列表，可横向滚动查看其他数据");}
+  wrap.appendChild(t);
   return wrap;
 }
 
@@ -14108,6 +14417,13 @@ function academyBadge(p, clubId){
   return `<div class="hint academy-origin">◆${esc(label)}</div>`;
 }
 let SQUADFILTER="all";
+function squadRosterRank(club,p){
+  const slot=club.lineup.indexOf(p.id);
+  if(slot>=0)return slot;
+  const bench=club.subs.indexOf(p.id);
+  if(bench>=0)return 1000+bench;
+  return 2000+POSITIONS.indexOf(p.pos)*10-p.ca/100;
+}
 function vSquad(v){
   if(NAT_SCOPE==='nation' && WORLD.userNation){ vNationSquad(v); return; }
   if(renderLiveTeamGuard(v,false))return;
@@ -14115,6 +14431,7 @@ function vSquad(v){
   v.appendChild(el("div","",`<h1>一线队阵容</h1><div class="sub">${c.squad.length} 名球员 · 周薪总额 ${money(weeklyWages(c))} · 阵容总价值 ${money(c.squad.reduce((s,i)=>s+P(i).value,0))}</div>`));
   squadRebuildCard(v,c);
   nationScopeBar(v);
+  preMatchCard(v,false);
   const bar=el("div","chipgrid"); bar.style.cssText="margin-bottom:10px";
   [["all","全部"],["gk","门将"],["df","后卫"],["mf","中场"],["fw","前锋"],["inj","伤停"],["young","U21"],["exp","即将到期"]].forEach(([k,n])=>{
     const b=el("button","sm"+(SQUADFILTER===k?" on":""),n);
@@ -14132,13 +14449,13 @@ function vSquad(v){
   else if(SQUADFILTER==="exp") rows=[...new Set([...c.squad,...loanedOutOf(c)])].map(P).filter(p=>p&&ownerOf(p)===c.id&&!p.precontract&&p.contract<=WORLD.season);
   else if(SQUADFILTER!=="all") rows=rows.filter(p=>POS_GRP[p.pos]===SQUADFILTER);
   const inXI=id=>c.lineup.includes(id), inSub=id=>c.subs.includes(id);
-  if(!SORT.k){ SORT.k="ca"; SORT.d=-1; }
-
-  const card=el("div","card");
-  card.appendChild(makeTable([
-    {h:"",k:"st",nos:true,cls:"ctr",r:p=>inXI(p.id)?'<span class="tag t-ok">首发</span>':inSub(p.id)?'<span class="tag t-i">替补</span>':''},
+  const rosterGroup=id=>inXI(id)?0:inSub(id)?1:2;
+  const cols=[
+    {h:"名单",k:"st",desc:false,cls:"ctr",v:p=>squadRosterRank(c,p),
+      r:p=>inXI(p.id)?'<span class="tag t-ok">首发</span>':inSub(p.id)?'<span class="tag t-i">替补</span>':''},
     {h:"#",k:"num",cls:"num",mh:true,v:p=>p.num||999,r:p=>`<span class="hint" style="font-variant-numeric:tabular-nums">${p.num||"-"}</span>`},
     {h:"姓名",k:"n",v:p=>p.cn,r:p=>`<b>${esc(p.cn)}</b>${p.loan?' <span class="tag t-i">租</span>':''}${p.wantsLoan?' <span class="tag t-w">想外租</span>':''}${c.captain===p.id?' <span class="tag t-ok">队长</span>':c.viceCaptain===p.id?' <span class="tag t-i">副队长</span>':''}${playerOriginalNameHTML(p,true)}${academyBadge(p,c.id)}`},
+    {h:"身价",k:"val",cls:"num",v:p=>p.value,r:p=>money(p.value)},
     {h:"位置",k:"pos",v:p=>POSITIONS.indexOf(p.pos),r:p=>`<span class="tag t-${POS_GRP[p.pos]}">${POS_CN[p.pos]}</span>${p.pos2.length?`<span class="hint pos2" style="font-size:10.5px"> ${p.pos2.map(x=>POS_CN[x]).join("/")}</span>`:""}`},
     {h:"年龄",k:"age",cls:"num",mh:true,v:p=>p.age,r:p=>p.age},
     {h:"能力",k:"ca",cls:"num",v:p=>p.ca,r:p=>`<b style="color:${caColor(p.ca)}">${ovr(p)}</b>`},
@@ -14152,10 +14469,24 @@ function vSquad(v){
     {h:"评分",k:"rt",cls:"num",v:p=>p.apps?p.ratingSum/p.apps:0,r:p=>{const r=avgRating(p);
       return r==="-"?"-":`<b style="color:${+r>=7.2?'#00d47e':+r>=6.7?'#7ed957':+r>=6.3?'#ffd24a':'#f0a020'}">${r}</b>`;}},
     {h:"周薪",k:"w",cls:"num",v:p=>p.wage,r:p=>money(p.wage)},
-    {h:"身价",k:"val",cls:"num",v:p=>p.value,r:p=>money(p.value)},
     {h:"合同",k:"con",cls:"num",v:p=>p.contract,r:p=>{const y=p.contract-WORLD.season;
       return `<span style="color:${y<=0?'var(--bad)':y===1?'#f0a020':''}">${contractEndText(p)}${y<=1?" ⚠":""}</span>`;}}
-  ], rows, {onRow:p=>showPlayer(p.id)}));
+  ];
+  if(!cols.some(col=>col.k===SORT.k)){SORT.k="st";SORT.d=1;}
+  rows=sortedRows(cols,rows);
+  const grouped=SORT.k==="st"&&["all","gk","df","mf","fw"].includes(SQUADFILTER);
+  const groups=["首发","替补","未入选"],counts=[0,0,0];
+  if(grouped)rows.forEach(p=>counts[rosterGroup(p.id)]++);
+  const card=el("div","card");
+  card.appendChild(el("p","hint roster-scroll-hint","横滑可查看其余数据"));
+  card.appendChild(makeTable(cols,rows,{scrollHint:"roster-scroll",presorted:true,onRow:p=>showPlayer(p.id),rowStyle:(row,p,i)=>{
+    const group=rosterGroup(p.id);
+    if(grouped&&(!i||group!==rosterGroup(rows[i-1].id))){
+      const heading=el("tr","roster-group");
+      heading.innerHTML=`<th class="ctr" scope="row">${groups[group]} ${counts[group]}</th><td colspan="${cols.length-1}"></td>`;
+      row.before(heading);
+    }
+  }}));
   v.appendChild(card);
 
   // 外租中的球员：不占阵容名额
@@ -14686,8 +15017,9 @@ function setClubStarter(slot,pid){
   c.lineup[slot]=pid;
   c.subs=(c.subs||[]).filter(id=>!c.lineup.includes(id));
   if(prev<0&&out!=null&&c.squad.includes(out)&&!c.subs.includes(out))c.subs.unshift(out);
-  if(c.subs.length>BENCH_MAX){
-    const dropped=c.subs.splice(BENCH_MAX).map(id=>P(id)?.cn).filter(Boolean);
+  const cap=clubBenchLimit(c);
+  if(c.subs.length>cap){
+    const dropped=c.subs.splice(cap).map(id=>P(id)?.cn).filter(Boolean);
     if(dropped.length)toast(`替补席已满，${dropped.join('、')} 被移出大名单`,'warn');
   }
   SELSLOT=null;markDirty();return true;
@@ -14713,12 +15045,24 @@ function confirmStarterPosition(pid){
   if(setClubStarter(slot,pid)){closeModal();toast(`已安排 ${P(pid).cn} 出任${POS_CN[FORMATIONS[UC().tactic.formation][slot][0]]}`);render();}
 }
 
+function tacticPlayerRow(p,{pos=p?.pos,fitFor=null,warnFit=false,extra='',condition=p?.condition,ability,button='',selected=false,action=''}={}){
+  const fit=p&&fitFor?posFit(p,fitFor):null;
+  return `<div class="tac-avail-row${selected?' is-selected':''}" ${action}>
+    <span class="tag t-${POS_GRP[pos]||''}">${POS_CN[pos]||''}</span>
+    <span class="nm" title="${esc(p?.cn||'空缺')}"><span class="tac-full">${esc(p?.cn||'空缺')}</span><span class="tac-short">${esc(p?shortPlayerName(p):'空缺')}</span></span>
+    <span class="meta">${p?.injury>0?'<span class="tag t-b">伤</span>':p?.susp>0?'<span class="tag t-b">停</span>':''}${extra}
+    ${fit!=null&&(!warnFit||fit<.9)?`<span style="color:${fit>=.9?'#00d47e':fit>=.7?'#ffd24a':'var(--bad)'}"><span class="fit-label">适配 </span>${Math.round(fit*100)}%</span>`:''}
+    ${Number.isFinite(condition)?`<span class="hint cond">${Math.round(condition)}%</span>`:''}</span>
+    <b class="tac-ability" style="color:${p?caColor(p.ca):'inherit'}">${ability??(p?ovr(p):'')}</b>${button}
+  </div>`;
+}
 function vTactics(v){
   if(NAT_SCOPE==='nation' && WORLD.userNation){ vNationTactics(v); return; }
   if(renderLiveTeamGuard(v,false))return;
   const c=UC(), t=c.tactic;
-  v.appendChild(el("div","",`<h1>战术</h1><div class="sub">点击场上位置，再点击右侧球员完成调整。可预存三套阵型、首发、替补和战术指令，点击方案快速切换。换阵型尽量保留原首发；伤停仅在比赛中临时补位。</div>`));
+  v.appendChild(el("div","",`<h1>战术</h1><div class="sub">点击场上位置，再点击右侧球员完成调整。可预存三套阵型、首发、替补和战术指令，点击方案快速切换。换阵型尽量保留原首发；比赛日确认前会为伤停球员补位。</div>`));
   nationScopeBar(v);
+  preMatchCard(v,false);
   v.appendChild(presetBar());
   const wrap=el("div","row");
 
@@ -14787,21 +15131,15 @@ function vTactics(v){
   const list=el("div","card"); list.innerHTML=`<h3>可换上的球员 ${SELSLOT!=null?`<span class="tag t-ok">选择填入 ${POS_CN[slots[SELSLOT][0]]}</span>`:`<span class="hint" style="font-weight:400">点场上位置可换人，两个位置互点可对调</span>`}</h3>`;
   const scroll=el("div","scroll"); scroll.style.maxHeight="300px";
   const want=SELSLOT!=null?slots[SELSLOT][0]:null;
+  if(want)list.appendChild(el('div','hint',`为 ${POS_CN[want]} 选择球员（按适配排序） · 当前首发 ${esc(P(c.lineup[SELSLOT])?.cn||'空缺')}`));
   // 已经排进阵型的人不再重复出现在这里，只列替补席和未入选
   const avail=c.squad.map(i=>P(i)).filter(p=>!c.lineup.includes(p.id))
-              .sort((a,b)=> want? playerScore(b,want)-playerScore(a,want) : b.ca-a.ca);
+              .sort((a,b)=> want?posFit(b,want)-posFit(a,want)||playerScore(b,want)-playerScore(a,want):b.ca-a.ca);
   avail.forEach(p=>{
     const sub=c.subs.includes(p.id);
-    const d=el("div"); d.style.cssText=`display:flex;align-items:center;gap:8px;padding:4px 6px;border-bottom:1px solid var(--row-line);cursor:pointer;${sub?'background:var(--selected-muted)':''}`;
-    const fit=want?posFit(p,want):1;
-    d.innerHTML=`<span class="tag t-${POS_GRP[p.pos]}">${POS_CN[p.pos]}</span>
-      <span style="flex:1">${esc(p.cn)}</span>
-      ${p.injury>0?'<span class="tag t-b">伤</span>':p.susp>0?'<span class="tag t-b">停</span>':''}
-      ${want?`<span class="hint" style="color:${fit>=0.9?'#00d47e':fit>=0.7?'#ffd24a':'var(--bad)'}">适配${Math.round(fit*100)}%</span>`:''}
-      <span class="hint">${Math.round(p.condition)}%</span>
-      <b style="color:${caColor(p.ca)};width:24px;text-align:right">${ovr(p)}</b>
-      ${sub?'<span class="tag t-i">替补</span>':'<span class="tag t-n">未入选</span>'}
-      <button data-bench="${p.id}" style="padding:4px 9px;font-size:12px;white-space:nowrap">${sub?"出替补":"进替补"}</button>`;
+    const row=el('div');
+    row.innerHTML=tacticPlayerRow(p,{fitFor:want,selected:sub,button:`<button data-bench="${p.id}">${sub?"出替补":"进替补"}</button>`});
+    const d=row.firstElementChild;
     d.onclick=(ev)=>{
       if(ev.target && ev.target.dataset && ev.target.dataset.bench){ benchToggle(p.id); return; }
       if(SELSLOT==null){ showPlayer(p.id); return; }
@@ -14836,7 +15174,6 @@ function vTactics(v){
 /* ================= 大名单 ================= */
 // 替补席的增删。之前全游戏只能通过「点场上位置换人」间接改名单，
 // 替补和未入选之间没有任何操作入口。
-const BENCH_MAX = 9;
 function benchAdd(pid){
   if(liveTeamLocked(false,true))return false;
   const c=UC(), p=P(pid); if(!p || p.clubId!==c.id) return;
@@ -14844,13 +15181,16 @@ function benchAdd(pid){
   if(c.subs.includes(pid)) return;
   if(c.subs.length>=BENCH_MAX){ toast(`替补席已满 ${BENCH_MAX} 人，先移出一个`,"bad"); return; }
   if(p.injury>0||p.susp>0){ toast("该球员无法出场","bad"); return; }
-  c.subs.push(pid); toast(`${p.cn} 进入替补席`); render();
+  c.subs.push(pid);
+  if(Number.isInteger(c.benchSize))c.benchSize=c.subs.length;
+  toast(`${p.cn} 进入替补席`); render();
 }
 function benchRemove(pid){
   if(liveTeamLocked(false,true))return false;
   const c=UC(), p=P(pid); if(!p) return;
   if(!c.subs.includes(pid)) return;
-  c.subs=c.subs.filter(x=>x!==pid); toast(`${p.cn} 移出大名单`); render();
+  c.subs=c.subs.filter(x=>x!==pid);c.benchSize=c.subs.length;
+  toast(`${p.cn} 移出大名单`); render();
 }
 function benchToggle(pid){
   const c=UC();
@@ -14871,6 +15211,7 @@ function presetSave(i){
   if(!presetAllowed(i))return false;
   const c=UC(),old=presetsOf(c)[i];
   c.presets[i]={name:presetName(old,i),form:c.tactic.formation,lineup:c.lineup.slice(),subs:c.subs.slice(),tac:structuredClone(c.tactic)};
+  if(Number.isInteger(c.benchSize))c.presets[i].benchSize=c.benchSize;
   SELSLOT=null;markDirty();closeModal();toast(`已存为「${c.presets[i].name}」（${c.presets[i].form}）`);render();return true;
 }
 function presetSaveAsk(i){
@@ -14905,14 +15246,12 @@ function presetApply(i){
   const squad=new Set(c.squad),used=new Set(),ok=id=>Number.isInteger(id)&&squad.has(id)&&!!P(id)&&!used.has(id);
   c.lineup=FORMATIONS[form].map((_,k)=>{const id=pr.lineup[k];if(!ok(id))return null;used.add(id);return id;});
   const subs=pr.subs.slice(0,BENCH_MAX).filter(id=>{if(!ok(id))return false;used.add(id);return true;});
-  c.subs=subs.slice();repairLineup(c);
-  // 保留手工设置的替补人数；仅在预存球员离队后补足原有名额。
-  const target=Math.min(BENCH_MAX,pr.subs.length),extra=c.subs.filter(id=>!subs.includes(id));
-  c.subs=subs.concat(extra).slice(0,target);
+  if(Number.isInteger(pr.benchSize))c.benchSize=clubBenchLimit(pr);else delete c.benchSize;
+  c.subs=subs;repairLineup(c);
   const changed=pr.lineup.slice(0,11).filter((id,k)=>id!=null&&c.lineup[k]!==id).length;
   const unavailable=c.lineup.filter(id=>P(id)?.injury>0||P(id)?.susp>0).length;
   SELSLOT=null;markDirty();
-  toast(`已套用「${presetName(pr,i)}」${changed?'；已为离队或重复球员补位':''}${unavailable?'；伤停首发将在比赛中临时补位':''}`,changed||unavailable?'warn':'');render();return true;
+  toast(`已套用「${presetName(pr,i)}」${changed?'；已为离队或重复球员补位':''}${unavailable?'；比赛日确认前会为伤停首发补位':''}`,changed||unavailable?'warn':'');render();return true;
 }
 function presetBar(){
   const ps=presetsOf(UC()),box=el('div','card');
@@ -15148,13 +15487,16 @@ function vTransfer(v){
     rc.appendChild(makeTable([{h:"姓名",k:"n",v:p=>p.cn,r:p=>esc(p.cn)},{h:"球队",k:"c",v:p=>C(p.clubId).cn,r:p=>esc(C(p.clubId).short)},{h:"位置",k:"pos",v:p=>p.pos,r:p=>POS_CN[p.pos]},{h:"能力",k:"ca",v:p=>p.ca,r:p=>ovr(p)},{h:"要价",k:"ask",v:p=>askingPrice(p),r:p=>money(askingPrice(p))}],relegated,{onRow:p=>showPlayer(p.id)}));foldCard(rc,"relegation-sales","降级挂牌",[[relegated.length+" 人"]],false);v.appendChild(rc);}
   // 搜索
   const s=el("div","card"); s.innerHTML="<h3>球员搜索</h3>";
+  const market=Object.values(WORLD.players).filter(p=>p.clubId!==c.id&&ownerOf(p)!==c.id);
+  const feeMax=Math.max(1,Math.ceil(market.reduce((max,p)=>Math.max(max,askingPrice(p)),0)/1e6));
+  TFILTER.maxFee=Math.min(TFILTER.maxFee,feeMax*1e6);
   const nationalities=[...new Set(Object.values(WORLD.players).map(p=>p.nat).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
   const f=el("div","filters");
   f.innerHTML=`
     <div><label>位置</label><div class="ctl"><select id="f-pos"><option value="">全部</option>${POSITIONS.map(p=>`<option value="${p}" ${TFILTER.pos===p?"selected":""}>${POS_CN[p]}</option>`).join("")}</select></div></div>
     <div><label for="f-nat">国籍</label><div class="ctl"><select id="f-nat"><option value="">全部</option>${nationalities.map(n=>`<option value="${esc(n)}" ${TFILTER.nat===n?"selected":""}>${esc(n)}</option>`).join("")}</select></div></div>
     <div><label>联赛</label><div class="ctl"><select id="f-tier"><option value="">全部</option>${WORLD.leagues.map((l,i)=>`<option value="${i}" ${String(TFILTER.tier)===String(i)?"selected":""}>${l.short}</option>`).join("")}<option value="eu" ${TFILTER.tier==="eu"?"selected":""}>欧洲其他</option><option value="fa" ${TFILTER.tier==="fa"?"selected":""}>自由球员</option></select></div></div>
-    <div><label>最高要价 <b style="color:var(--txt)">${TFILTER.maxFee?money(TFILTER.maxFee):"不限"}</b></label><div class="ctl"><input id="f-fee" type="range" min="0" max="150" value="${TFILTER.maxFee/1e6}" style="width:140px"></div></div>
+    <div><label>最高要价 <b style="color:var(--txt)">${TFILTER.maxFee?money(TFILTER.maxFee):"不限"}</b></label><div class="ctl"><input id="f-fee" type="range" min="0" max="${feeMax}" value="${TFILTER.maxFee/1e6}" aria-label="最高要价（百万英镑，0 为不限）" style="width:140px"></div></div>
     <div><label>最低能力 <b style="color:var(--txt)">${TFILTER.minCa||"不限"}</b></label><div class="ctl"><input id="f-ca" type="range" min="0" max="100" value="${TFILTER.minCa}" style="width:120px"></div></div>
     <div><label>最大年龄 <b style="color:var(--txt)">${TFILTER.maxAge}</b></label><div class="ctl"><input id="f-age" type="range" min="16" max="40" value="${TFILTER.maxAge}" style="width:110px"></div></div>
     <div><label>姓名</label><div class="ctl"><input id="f-q" type="text" value="${esc(TFILTER.q)}" style="width:120px" placeholder="搜索…"></div></div>`;
@@ -15165,7 +15507,7 @@ function vTransfer(v){
   let searchTotal=0, searchPage=0;
   function fillSearch(){
     sr.innerHTML="";
-    let pool=Object.values(WORLD.players).filter(p=>p.clubId!==WORLD.userClub && ownerOf(p)!==WORLD.userClub);
+    let pool=market;
     if(TFILTER.pos) pool=pool.filter(p=>p.pos===TFILTER.pos||p.pos2.includes(TFILTER.pos));
     if(TFILTER.nat) pool=pool.filter(p=>p.nat===TFILTER.nat);
     if(TFILTER.tier==="fa") pool=pool.filter(p=>p.clubId<0);
@@ -15179,7 +15521,8 @@ function vTransfer(v){
     const total=pool.length;
     if(!SORT.k){SORT.k="ca";SORT.d=-1;}
     const columns=[
-      {h:"姓名",k:"n",v:p=>p.cn,r:p=>esc(p.cn)},
+      {h:"姓名",k:"n",pin:true,v:p=>p.cn,r:p=>esc(p.cn)},
+      {h:"要价",k:"ask",cls:"num",v:p=>askingPrice(p),r:p=>`<b>${money(askingPrice(p))}</b>`},
       {h:"国籍",k:"nat",v:p=>p.nat||"",r:p=>esc(p.nat||"—")},
       {h:"俱乐部",k:"c",v:p=>p.clubId>=0?C(p.clubId).cn:"",r:p=>p.clubId>=0?crestHTML(C(p.clubId))+esc(C(p.clubId).short)+(p.loan?` <span class="tag t-i" title="母队：${esc(C(p.loan.owner).cn)}">租借中</span>`:""):'<span class="tag t-n">自由</span>'},
       {h:"位置",k:"pos",v:p=>POSITIONS.indexOf(p.pos),r:p=>`<span class="tag t-${POS_GRP[p.pos]}">${POS_CN[p.pos]}</span>`},
@@ -15190,14 +15533,14 @@ function vTransfer(v){
       {h:"要求周薪",k:"w",cls:"num",v:p=>wageDemand(p,c),r:p=>{
         const d=wageDemand(p,c), r=canAfford(c, p.clubId>=0?askingPrice(p):0, d*52);
         return `<span style="color:${r.ok?"":"var(--bad)"}" title="${r.ok?"满足财务条件":(r.why==="cash"?"可用资金不足":"下季工资承诺会超过董事会上限")}">${money(d)}</span>`;}},
-      {h:"要价",k:"ask",cls:"num",v:p=>askingPrice(p),r:p=>`<b>${money(askingPrice(p))}</b>`},
       {h:"",k:"z",nos:true,r:p=>(p.listed?'<span class="tag t-w">挂牌</span>':'')+perfTag(p)+(WORLD.shortlist.some(x=>x.id===p.id)?'<span class="tag t-i">关注中</span>':'')}
     ];
     pool=sortedRows(columns,pool);
     const pageSize=window.innerWidth<=900?40:120;
     const pages=Math.max(1,Math.ceil(total/pageSize)); searchPage=clamp(searchPage,0,pages-1);
     sr.appendChild(el("div","hint",`找到 ${total} 名球员 · 第 ${searchPage+1}/${pages} 页 · 显示 ${total?searchPage*pageSize+1:0}–${Math.min(total,(searchPage+1)*pageSize)} 人`));
-    sr.appendChild(makeTable(columns,pool.slice(searchPage*pageSize,(searchPage+1)*pageSize),{presorted:true,onRow:p=>showPlayer(p.id),rerender:()=>{searchPage=0;fillSearch();}}));
+    sr.appendChild(el("p","hint market-scroll-hint","横滑可查看其余数据"));
+    sr.appendChild(makeTable(columns,pool.slice(searchPage*pageSize,(searchPage+1)*pageSize),{scrollHint:"market-scroll",presorted:true,onRow:p=>showPlayer(p.id),rerender:()=>{searchPage=0;fillSearch();}}));
     const pager=el("div","btns");
     [["上一页",-1],["下一页",1]].forEach(([title,delta])=>{const b=el("button","",title); b.disabled=searchPage+delta<0||searchPage+delta>=pages; b.onclick=()=>{searchPage+=delta;fillSearch();};pager.appendChild(b);});
     sr.appendChild(pager);
@@ -15271,6 +15614,10 @@ function updBidArrival(pid){
   const btn=$('#bid-go');if(btn)btn.textContent=pre?'提交免签预签':'提交转会报价';
   updBidCost(pid);
 }
+function bidAmountField(id,label,value,min=""){
+  return `<label for="${id}">${label}</label><div class="bid-amount"><input id="${id}" type="number" ${min} value="${value}" aria-describedby="${id}-display">
+    <output class="hint" id="${id}-display" for="${id}">${money(value)}</output></div>`;
+}
 function makeBid(pid){
   const p=P(pid), c=UC();
   if(p.precontract){toast("他已签订下赛季生效的合同","bad");return;}
@@ -15288,20 +15635,20 @@ function makeBid(pid){
          : `<div class="hint">对方要价约 <b style="color:var(--acc)">${money(ask)}</b>，球员周薪要求约 <b>${money(wg)}</b>${p.listed?'　<span class="tag t-w">他被挂牌，卖方有出售意愿</span>':''}<br>可以尝试压价，对方最多还一次价；再谈不拢本窗就不谈了。</div>`}
      ${(!isFA&&!bosman&&(perfIndex(p)>=0.35||(p.clubId>=0&&p.ca>C(p.clubId).rep*1.9)))?'<div class="hint" style="margin-top:6px;color:var(--warn)">该球员是市场热门，报价若仅略高于要价，可能被其他俱乐部截胡；高出要价 8% 以上更稳妥。</div>':''}
      ${isFA? '<input id="bid-fee" type="hidden" value="0">'
-           : `<div id="bid-fee-fields" ${bosman?'hidden':''} style="margin-top:12px"><label for="bid-fee">转会费（£）</label><input id="bid-fee" type="number" min="0" value="${ask}" style="width:180px"></div>`}
-     <div style="margin-top:8px"><label>周薪（£）</label><input id="bid-wage" type="number" value="${wg}" style="width:180px"></div>
+           : `<div id="bid-fee-fields" ${bosman?'hidden':''} style="margin-top:12px">${bidAmountField("bid-fee","转会费（£）",ask,'min="0"')}</div>`}
+     <div style="margin-top:8px">${bidAmountField("bid-wage","周薪（£）",wg)}</div>
      <div style="margin-top:8px"><label>合同年限</label><select id="bid-yr" onchange="updBidCost(${pid})">${isFA&&c.squad.length<SQUAD_RECOMMENDED?'<option value="0">应急短约 · 至本赛季末</option>':''}<option>2</option><option selected>3</option><option>4</option><option>5</option></select></div>
-     <div style="margin-top:8px"><label>签字费（£，一次性）</label><input id="bid-sign" type="number" value="0" style="width:180px"></div>
+     <div style="margin-top:8px">${bidAmountField("bid-sign","签字费（£，一次性）",0)}</div>
      ${isFA?'':`<div id="bid-payment-fields" ${bosman?'hidden':''} style="margin-top:8px"><label>付款方式</label><div class="ctl"><select id="bid-install"><option value="0">一次性付清</option><option value="2">分期：首付 50% + 下季 50%</option><option value="3">分期：首付 40% + 下季 30% + 后季 30%</option></select></div></div>`}
      ${isFA?'':`<div id="bid-sellon-fields" ${bosman?'hidden':''} style="margin-top:8px"><label>未来转会分成（卖方分成 %）</label><div class="ctl"><select id="bid-sellon"><option value="0">无</option><option value="10">10%</option><option value="20">20%</option><option value="30">30%</option><option value="50">50%</option></select></div></div>`}
-     <div style="margin-top:8px"><label>合同解约金（£，0=不设）</label><input id="bid-release" type="number" value="0" style="width:180px"></div>
+     <div style="margin-top:8px">${bidAmountField("bid-release","合同解约金（£，0=不设）",0)}</div>
      <div class="hint" id="bid-nego" style="margin-top:10px"></div>
      <div class="hint" id="bid-cost" style="margin-top:12px"></div>`,
     `<button class="pri" id="bid-go" onclick="submitBid(${pid})">${isFA?"签下":"提交报价"}</button><button onclick="closeModal()">取消</button>`);
-  const f=$("#bid-fee"), w=$("#bid-wage");
-  if(f) f.oninput=()=>updBidCost(pid);
-  if(w) w.oninput=()=>updBidCost(pid);
-  const sign=$("#bid-sign");if(sign)sign.oninput=()=>updBidCost(pid);
+  for(const field of ["fee","wage","sign","release"]){
+    const input=$('#bid-'+field),output=$('#bid-'+field+'-display');
+    if(output)input.oninput=()=>{output.textContent=money(+input.value||0);updBidCost(pid);};
+  }
   if(bosman)updBidArrival(pid);else updBidCost(pid);
 }
 /* 报价弹窗底部那行：这笔合同本季占用多少、之后每季多少。合同年限一变就重算。*/
@@ -16107,7 +16454,7 @@ function vSchedule(v){
       const my=home?f.hg:f.ag, th=home?f.ag:f.hg;
       const w=my>th?"#00d47e":my<th?"var(--bad)":"#f0a020";
       res=`<b style="color:${w}">${my} - ${th}</b>`;
-    } else res=`<span class="hint">${dt.getDate()}日</span>`;
+    } else res='<span class="hint">未赛</span>';
     d.innerHTML=`<span class="hint" style="width:44px">${fmtDateShort(dt)}</span>
       <span class="tag ${compTagCls(f)}" title="${compLabel(f)}">${compShort(f)}</span>
       <span class="tag t-n">${home?"主":"客"}</span>
@@ -16616,6 +16963,7 @@ async function completeMatch(){
   try{res=await runSimulationUI(finishUserMatchSteps());}
   catch(err){console.error(err);toast("结算比赛出错："+(err?.message||err),"bad");return;}
   finally{BUSY=false;}
+  try{localStorage.removeItem(LIVE_FIXTURE_KEY);}catch(e){}
   if(res==="ignored"){toast("当前比赛已失效，请从赛程重新进入","warn");VIEW="home";render();return;}
   VIEW="home";
   autoSave();      // 每场比赛后落盘，「继续游戏」才有意义
@@ -16859,19 +17207,15 @@ function renderSubDialog(){
   const benchSorted=bench.slice().sort((a,b)=> want? playerScore(matchPlayer(M,b),want)-playerScore(matchPlayer(M,a),want) : ovr(matchPlayer(M,b))-ovr(matchPlayer(M,a)));
   const body=`
    <div class="hint" style="margin-bottom:8px">先点要换下的球员。点另一名场上球员可互换位置，点替补可换人。调位和换人一起确认，纯调位不占名额。${M.rules?.windows!=null?`剩余换人窗口 ${subWindowsLeft(M,side)} 次（同批换人共用一次，中场休息不占窗口）。`:''}本次还可换 <b style="color:var(--acc)">${subLeft()}</b> 人。</div>
-   <div class="row">
-    <div class="col"><div class="hint" style="margin-bottom:5px">场上球员</div>
+   <div class="prematch-lists">
+    <div><div class="hint" style="margin-bottom:5px">场上球员</div>
      ${on.map((m,i)=>{ const q=SUBQ.find(q=>q.out===m);
        const pos=q?m.pos:slots[projectedSlot(m)][0];
-       return `<div class="clickable" ${q?'':`onclick="pickOut(${i})"`} style="display:flex;gap:8px;padding:5px;border-bottom:1px solid var(--row-line);border-radius:4px;${q?'opacity:.35;':''}${SUBOUT===i?'background:var(--selected-bg);':''}">
-        <span class="tag t-${POS_GRP[pos]}">${POS_CN[pos]}</span><span style="flex:1">${esc(nm(m))}${q?" <small>待换下</small>":plannedSlots.has(m)?` <small>适配 ${Math.round(posFit(m.p,pos)*100)}%</small>`:""}${m.yellow?' 🟨':''}${m.off?' <span class="tag t-b">🚑 已伤退</span>':''}</span>
-        <span style="color:${m.cond>70?'#00d47e':m.cond>50?'#f0a020':'var(--bad)'}">${Math.round(m.cond)}%</span>
-        <span style="color:var(--gold);min-width:26px;text-align:right">${m.rating.toFixed(1)}</span></div>`;}).join("")}</div>
-    <div class="col"><div class="hint" style="margin-bottom:5px">替补席${want?`（补入${POS_CN[want]}，按适配排序）`:""}</div>
-     ${benchSorted.map(id=>{const p=matchPlayer(M,id); const fit=want?Math.round(posFit(p,want)*100):null;
-       return `<div class="clickable" onclick="pickIn(${id})" style="display:flex;gap:8px;padding:5px;border-bottom:1px solid var(--row-line);${SUBOUT==null?'background:var(--bg3)':''}">
-        <span class="tag t-${POS_GRP[p.pos]}">${POS_CN[p.pos]}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(p.cn)}</span>
-        ${fit!=null?`<span class="hint">适配 ${fit}%</span>`:""}<b style="color:${caColor(p.ca)}">${ovr(p)}</b><span class="hint" style="min-width:34px;text-align:right">${Math.round(p.condition)}%</span></div>`;}).join("")
+       const extra=(q?'<small>待换下</small>':'')+(m.yellow?' 🟨':'')+(m.off?'<span class="tag t-b">伤退</span>':'');
+       return tacticPlayerRow(m.p,{pos,fitFor:!q&&plannedSlots.has(m)?pos:null,extra,condition:m.cond,ability:m.rating.toFixed(1),
+         selected:SUBOUT===i,action:q?'aria-disabled="true"':`onclick="pickOut(${i})"`});}).join("")}</div>
+    <div><div class="hint" style="margin-bottom:5px">替补席${want?`（补入${POS_CN[want]}，按适配排序）`:""}</div>
+     ${benchSorted.map(id=>tacticPlayerRow(matchPlayer(M,id),{fitFor:want,action:`onclick="pickIn(${id})"`})).join("")
        ||'<div class="empty">替补席无人可用</div>'}</div>
    </div>
    <div class="hr"></div>
@@ -17452,7 +17796,11 @@ function adoptOwnedWorld(obj){
 function migrateWorld(){
   if(!WORLD) return;
   WORLD.clubs.forEach(c=>{ if(!c.loanedOut) c.loanedOut=[]; });   // 外租索引（2026-09 新增）
-  if(!WORLD.valueV2){ Object.values(WORLD.players).forEach(p=>{ if(p) p.value=calcValue(p); }); WORLD.valueV2=1; }   // 身价公式 V2（2026-09-12）
+  if(!WORLD.valueV3){
+    for(const p of Object.values(WORLD.players))if(p)p.value=calcValue(p);
+    WORLD.valueV3=1;
+  }
+
   /* 2026-09-13：以前三处放人忘了重置 contract，老档里会有「自由球员 · 合同至 2029 年」，
      身价按剩余合同年限虚高 6 倍多。顺手清掉自己队里还挂在关注名单上的条目。
      注意这段必须放在下面 wageFix2 的 early return 之前，否则老档跑不到。*/
@@ -17570,6 +17918,27 @@ function appearanceCard(){
 }
 const RELEASE_NOTES=/* RELEASE_NOTES_START */
 [
+  {
+    "version": "20261207.2",
+    "notes": [
+      "安装引导改为可关闭的页内横幅，比赛和弹窗期间自动隐藏。",
+      "阵容和转会列表优先显示金额，窄屏转会列表固定姓名列。最高要价筛选随市场变化。",
+      "赛前保留手动留空的替补席位，说明因伤停和停赛自动补入的球员人数。",
+      "统一英镑金额单位和小数位，增强浅色主题的金额和提示文字对比度。",
+      "增加阵容分组人数、选中槽位的完整姓名和弹窗全名。赛程未赛标记只保留一处日期。"
+    ]
+  },
+  {
+    "version": "20261207.1",
+    "notes": [
+      "俱乐部替补席扩至 12 人，旧战术预设套用时自动补齐。国家队替补仍为 15 人。",
+      "俱乐部和国家队比赛新增赛前阵容确认。可查看伤停及租借回避的补位结果、调整首发和设置助教换人。",
+      "阵容页默认按首发、替补和未入选排列，首发顺序与战术页一致。",
+      "优化手机上的选人和换人列表，姓名单行显示，长名可显示省略号。",
+      "联赛末轮统一排在 5 月，国内杯和欧战决赛顺延。新赛历预留国家队比赛周并检查球队休息间隔。",
+      "更新球员身价与要价，旧档读入时一次性重算身价，已有转会报价保留。"
+    ]
+  },
   {
     "version": "20261202.1",
     "notes": [
@@ -18658,6 +19027,7 @@ async function restoreBrowserSave(enter){
   if(epoch!==SAVE_EPOCH||seq!==SAVE_CHANGE_SEQ)return false;
   if(!record)return false;
   adoptPreparedSave(record);if(enter)enterGame();else render(false);
+  restoreLiveFixture();
   // 补写只比较压缩正文，复用刚选出的有效副本；排队后若有新保存则改取最新记录。
   healSave(record).then(fx=>{if(fx.length)toast("已把存档补写回 "+fx.join("、"));}).catch(()=>{});
   return true;
@@ -18953,14 +19323,18 @@ async function requestAppInstall(){
   }catch(e){toast("请通过浏览器菜单安装，或查看安装步骤","warn");}
   refreshInstallUI();
 }
+function syncInstallHint(){
+  const hint=$('#pwa-install-hint');
+  if(hint)hint.hidden=!!CURMATCH||VIEW==='match';
+}
 function offlineHint(){
   if(!isWebEdition()||pwaInstalled()||document.getElementById("pwa-install-hint"))return;
   try{if(Number(localStorage.getItem(PWA_HINT_KEY))>Date.now())return;}catch(e){}
   const hint=el("section");hint.id="pwa-install-hint";hint.setAttribute("aria-label","安装到桌面提示");
-  hint.innerHTML='<h3>把执掌绿茵装到桌面</h3><div class="hint">下次从图标直接打开，全屏游玩更方便。</div><p class="hint" data-pwa-instructions></p><div class="pwa-actions"><button type="button" class="pri" data-pwa-install>查看安装步骤</button><button type="button" data-pwa-later>以后再说</button></div><div class="hint" style="margin-top:10px">离线资源准备完成后，可断网打开。安装入口也在「存档」页。</div>';
+  hint.innerHTML='<span>把执掌绿茵装到桌面</span><button type="button" data-pwa-install>查看安装步骤</button><button type="button" data-pwa-later aria-label="关闭安装提示">关闭</button>';
   hint.querySelector("[data-pwa-install]").onclick=requestAppInstall;
   hint.querySelector("[data-pwa-later]").onclick=dismissInstallHint;
-  document.body.appendChild(hint);refreshInstallUI();
+  $("#main").before(hint);syncInstallHint();refreshInstallUI();
 }
 function setupPWAInstall(){
   if(!isWebEdition())return;
@@ -19450,6 +19824,16 @@ function cupFreeDay(cup,desired,ids,ignore,minDay=0){
   const remaining=cup.days.length-cup.cur-1,min=Math.max(minDay,WORLD.day+(WORLD.day>0?1:0),cup.cur?cup.days[cup.cur-1]+1:0);
   const max=SEASON_DAYS-1-remaining;
   const reserved=new Set(Object.values(WORLD.euro||{}).flatMap(E=>[...E.gdays,...E.kdays.flat(),E.finalDay]).concat(wclReservedDays(),clubCupReservedDays(),nationalReservedDays()));
+  if(WORLD.calendarV4){
+    const related=new Set(ids),busy=teamBusyDays(ids,[...WORLD.fixtures,...euroReservedFixtures(ids)]);
+    if(WORLD.wcl?.teams.some(id=>related.has(id)))for(const d of wclReservedDays())busy.add(d);
+    for(const d of clubCupReservedDays(ids))busy.add(d);
+    const final=cup.cur===cup.days.length-1;
+    const low=final?Math.max(min,satOf(41)):min,high=final?Math.min(max,WORLD.euro.CL.finalDay-1):Math.min(max,cup.days[cup.cur+1]-3);
+    const day=chooseCalendarDay(cup.name,desired,low,high,ids,busy,d=>!nationalReservedDays().includes(d)&&!isInternationalBreak(d));
+    if(day!=null)return day;
+    throw new Error(cup.name+'剩余可用比赛日不足');
+  }
   const free=d=>!reserved.has(d)&&!WORLD.fixtures.some(f=>!ignore?.has(f)&&f.day===d&&(ids.includes(f.home)||ids.includes(f.away)));
   for(let distance=0;distance<SEASON_DAYS;distance++){
     for(const d of distance?[desired+distance,desired-distance]:[desired])if(d>=min&&d<=max&&free(d))return d;
