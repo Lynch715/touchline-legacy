@@ -12,7 +12,44 @@ test('过期及关窗的转会/租借还价入口与提交均不修改报价',()
 });
 test('到期当天可打开转会还价与租借条款，提交转会还价可延长有效期',()=>{
  const {of}=legalOffer();WORLD.day=7;let opened=0;const original=global.openModal,query=document.querySelector;global.openModal=()=>opened++;
- try{counterOffer(0);assert.equal(opened,1);document.querySelector=()=>({value:of.fee*1.1});submitCounter(0);assert(of.countered);assert.equal(of.until,14);of.type='loan';of.wageShare=1;of.minApps=0;loanCounterDialog(0);assert.equal(opened,2)}finally{global.openModal=original;document.querySelector=query}
+ try{counterOffer(0);assert.equal(opened,1);document.querySelector=()=>({value:String(Math.round(of.fee*1.1))});submitCounter(0);assert(of.countered);assert.equal(of.until,14);of.type='loan';of.wageShare=1;of.minApps=0;loanCounterDialog(0);assert.equal(opened,2)}finally{global.openModal=original;document.querySelector=query}
+});
+test('还价获接受后无法重复议价，读档后仍按已确认的金额成交',()=>{
+ const {of,p,b}=legalOffer({fee:10000,max:30000});const agreed=15321,query=document.querySelector;
+ try{
+  document.querySelector=()=>({value:agreed});submitCounter(0);
+  assert.equal(of.fee,agreed);assert(of.countered);assert(!of.final);
+  document.querySelector=()=>({value:1000000});submitCounter(0);
+  assert.equal(WORLD.offers[0],of);assert.equal(of.fee,agreed);
+  document.querySelector=query;
+  adoptWorld(JSON.parse(JSON.stringify(WORLD)));clearTimeout(SAVE_TIMER);
+  assert(acceptOffer(0));assert.equal(P(p.id).clubId,b.id);assert.equal(WORLD.transferLog[0].fee,agreed);
+  assert.equal(acceptOffer(0),false);assert.equal(WORLD.transferLog.filter(t=>t.pid===p.id).length,1);
+ }finally{document.querySelector=query;}
+});
+test('买方还价上限先扣本赛季新合同工资，最终报价可立即成交',()=>{
+ const {of,b,p}=legalOffer({fee:10000,max:25000});const cashLimit=15000,budget=cashLimit+of.wage*remWeeks(b);
+ b.finance.balance+=budget-avail(b);
+ assert(canAfford(b,of.fee,of.wage*52).ok);assert(!canAfford(b,16000,of.wage*52).ok);
+ const query=document.querySelector,random=global.rnd;
+ try{
+  document.querySelector=()=>({value:16000});global.rnd=()=>0;
+  submitCounter(0);assert(of.countered);assert(of.final);assert.equal(of.fee,cashLimit);
+  assert(acceptOffer(0));assert.equal(p.clubId,b.id);assert.equal(WORLD.transferLog[0].fee,cashLimit);
+ }finally{document.querySelector=query;global.rnd=random;}
+});
+test('还价按钮按报价对象提交，报价移位或消失时不会操作另一份报价',()=>{
+ const {of}=legalOffer({fee:1000,max:3000});const button={},query=document.querySelector,modal=global.openModal;
+ let form;
+ try{
+  global.openModal=(_title,html)=>{form=html};
+  document.querySelector=s=>s==='#co-submit'?button:{value:1500};
+  counterOffer(0);assert.match(form,/min="1001" step="1" value="1200"/);
+  const other={...of,fee:1200};WORLD.offers.unshift(other);
+  button.onclick();assert.equal(of.fee,1500);assert.equal(other.fee,1200);assert(!other.countered);
+  WORLD.offers.splice(WORLD.offers.indexOf(of),1);
+  button.onclick();assert.deepEqual(WORLD.offers,[other]);assert.equal(other.fee,1200);assert(!other.countered);
+ }finally{document.querySelector=query;global.openModal=modal;}
 });
 test('自动成交排除过期高价，允许到期日合法报价，不产生虚假成交新闻',()=>{
  const {of,p,b}=legalOffer();WORLD.day=7;WORLD.inbox=[];WORLD.offers.unshift({...of,fee:of.fee*2,until:6});autoSellRound();assert.equal(p.clubId,b.id);assert.equal(WORLD.inbox.filter(m=>m.title==='按挂牌条件自动成交').length,1);
@@ -23,6 +60,6 @@ test('日结先执行到期日自动成交，再清理当天到期的剩余报�
  try{processDayEnd(7);assert.equal(p.clubId,b.id);assert.equal(WORLD.offers.length,0)}finally{for(const n of names)global[n]=old[n]}
 });
 test('收到报价页面统一禁用过期接受/还价/租借改条款，保留解约金等独有分支',()=>{
- const s=fs.readFileSync(path.resolve(__dirname,'../../index.html'),'utf8');const f=s.slice(s.indexOf('function vTransfer('),s.indexOf('function vFinance('));assert(f.includes('const expiryText=dateError'));assert.equal((f.match(/acc.disabled=!!dateError/g)||[]).length,2);assert.equal((f.match(/co.disabled=!!dateError/g)||[]).length,2);assert(f.includes('if(of.release)'));assert(f.includes('解约金触发，只能接受'));
+ const s=fs.readFileSync(process.env.FMFILE||path.resolve(__dirname,'../../index.html'),'utf8');const f=s.slice(s.indexOf('function vTransfer('),s.indexOf('function vFinance('));assert(f.includes('const expiryText=dateError'));assert.equal((f.match(/acc.disabled=!!dateError/g)||[]).length,2);assert.equal((f.match(/co.disabled=!!dateError/g)||[]).length,2);assert(f.includes('if(of.release)'));assert(f.includes('解约金触发，只能接受'));
 });
-fs.writeFileSync(path.resolve(__dirname,'../../output/football-sync-round2/offer-expiry.json'),JSON.stringify({passed:results.filter(r=>r.pass).length,total:results.length,results},null,2));process.exit(results.some(r=>!r.pass)?1:0);
+fs.writeFileSync(process.env.QA_REPORT||path.resolve(__dirname,'../../output/football-sync-round2/offer-expiry.json'),JSON.stringify({passed:results.filter(r=>r.pass).length,total:results.length,results},null,2));process.exit(results.some(r=>!r.pass)?1:0);

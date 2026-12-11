@@ -1,28 +1,28 @@
 {
-  "version": "20261207.2",
+  "version": "20261210.5",
   "source": "执掌绿茵.html",
-  "sourceSha256": "470552a768127d987bc0293bc08f98451a45f555320f3a21d8bf0545a81ca4f6",
-  "sourceBytes": 15822714,
-  "webBytes": 2826063,
-  "sourceGzipBytes": 10709634,
-  "webGzipBytes": 894774,
+  "sourceSha256": "e9c07527a386d912e1b0422d54a1a45f0415ad6ffdbec9654689aea4c9e9c37c",
+  "sourceBytes": 15824692,
+  "webBytes": 2828041,
+  "sourceGzipBytes": 10710256,
+  "webGzipBytes": 895443,
   "images": 1341,
   "imageBytes": 9766498,
   "files": [
     {
       "path": "sw.js",
       "bytes": 199745,
-      "sha256": "3144d5d187c8bf0b4fb1cdd6217025aad314dce25db4f8077782a7be95a5d3f5"
+      "sha256": "30229093170fa7368c385939b590ffab64672472ecf88a2cd138dc6aa0bfa532"
     },
     {
       "path": "index.html",
-      "bytes": 2826063,
-      "sha256": "21bd59af9b3899870ca4e7544963c830c7712ad686a122e994437fbe227342e1"
+      "bytes": 2828041,
+      "sha256": "e018cc2b121d36bb97d09062190f55978c7aaaaa32eb4f3b924a68029bbd94fa"
     },
     {
       "path": "执掌绿茵.html",
-      "bytes": 15822714,
-      "sha256": "470552a768127d987bc0293bc08f98451a45f555320f3a21d8bf0545a81ca4f6"
+      "bytes": 15824692,
+      "sha256": "e9c07527a386d912e1b0422d54a1a45f0415ad6ffdbec9654689aea4c9e9c37c"
     },
     {
       "path": "manifest.webmanifest",

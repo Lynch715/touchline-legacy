@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="执掌绿茵">
 <meta name="touchline-distribution" content="web">
-<meta name="touchline-standalone-bytes" content="15822714">
+<meta name="touchline-standalone-bytes" content="15824692">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/pwa/icon-192.png">
 <link rel="icon" type="image/png" href="assets/pwa/icon-192.png">
-<meta name="touchline-build" content="20261207.2">
+<meta name="touchline-build" content="20261210.5">
 
 
 
@@ -7619,7 +7619,14 @@ function poFreeDay(d,ids,pending=[],remaining=0){
   if(WORLD.calendarV4){
     const busy=teamBusyDays(ids,[...WORLD.fixtures,...pending,...euroReservedFixtures(ids)]);
     const latest=Math.min(SEASON_DAYS-1,WORLD.euro.CL.finalDay-1)-remaining*2;
-    return chooseCalendarDay('升降级附加赛',d,d,latest,ids,busy,day=>!isInternationalBreak(day)&&!nationalReservedDays().includes(day));
+    const nationalDays=new Set(nationalReservedDays());
+    const allowed=day=>!isInternationalBreak(day)&&!nationalDays.has(day);
+    const scheduled=chooseCalendarDay('升降级附加赛',d,d,latest,ids,busy,allowed);
+    if(scheduled!=null)return scheduled;
+    // 常规窗口排不下时，保留原赛制和已赛结果，在下一赛季开始前补赛。
+    const reserveEnd=nextSeasonStartDay(WORLD.season)-1;
+    for(let day=d;day<=reserveEnd;day++)if(allowed(day)&&isRestOk(day,ids,busy))return day;
+    return null;
   }
   const busy=dd=>nationalReservedDays().some(x=>Math.abs(x-dd)<=2)||clubCupReservedDays(ids).some(x=>Math.abs(x-dd)<=2)||(WORLD.wcl?.teams.some(id=>ids.includes(id))&&wclReservedDays().some(x=>Math.abs(x-dd)<=2))||[...WORLD.fixtures,...pending].some(f=>(ids.includes(f.home)||ids.includes(f.away))&&Math.abs(f.day-dd)<=2);
   for(;d<399;d++)if(!busy(d))return d;
@@ -10937,19 +10944,22 @@ function offerDateError(of){
   if(!inTransferWindow()) return "转会窗已关闭";
   return WORLD.day>offerExpiryDay(of)?"报价已过期":"";
 }
+function offerPartiesError(p,b,u){
+  if(!p || !b || b.id===u.id || p.clubId!==u.id || p.loan || !u.squad.includes(p.id)) return "报价已失效：球员归属已改变";
+  if(reservedSquadSize(b)>=30) return "报价失效：买家阵容已满 30 人";
+  return saleTerms(u,p).blocked||"";
+}
 function acceptOffer(i){
   const of=(WORLD.offers||[])[i]; if(!of) return false;
   const p=P(of.pid), b=C(of.club), u=UC();
   const fail=msg=>{ toast(msg,"bad"); return false; };
   const dateError=offerDateError(of); if(dateError) return fail(dateError);
-  if(!p || !b || b.id===u.id || p.clubId!==u.id || p.loan || !u.squad.includes(p.id)) return fail("报价已失效：球员归属已改变");
-  if(reservedSquadSize(b)>=30) return fail("报价失效：买家阵容已满 30 人");
-  const rules=saleTerms(u,p); if(rules.blocked) return fail(rules.blocked);
+  const partiesError=offerPartiesError(p,b,u); if(partiesError) return fail(partiesError);
   if(!Number.isFinite(of.fee) || of.fee<0) return fail("报价金额无效");
   const annual=(of.type==="loan"?p.wage*(of.wageShare==null?1:of.wageShare):(of.wage||wageDemand(p,b)))*52;
   if(!Number.isFinite(annual) || annual<0) return fail("报价工资无效");
   const affordable=canAfford(b,of.fee,annual,of.type==="loan"?{nextYear:false,weeks:loanWeeks(!!of.half)}:{});
-  if(!affordable.ok) return fail(`${b.cn} 当前无法承担这份报价，请重新议价`);
+  if(!affordable.ok) return fail(`${b.cn} 当前${affordable.why==="cash"?"可用资金不足":"工资预算不足"}，暂时无法完成交易`);
   if(of.type==="loan"){
     if(p.loan){ toast("他已经在租借中","bad"); return; }
     if(!Number.isFinite(of.wageShare)||of.wageShare<0||of.wageShare>1) return fail("租借工资分担无效");
@@ -10978,22 +10988,42 @@ function rejectOffer(i){
 function counterOffer(i){
   const of=WORLD.offers[i]; if(!of) return; const p=P(of.pid), b=C(of.club);
   const dateError=offerDateError(of); if(dateError){ toast(dateError,"bad"); return; }
+  if(of.countered || of.release || !p || !b) return;
   if(of.type==="loan"){ loanCounterDialog(i); return; }
-  const sug=Math.round(of.fee*1.2/1e4)*1e4;
+  const min=Math.floor(of.fee)+1, sug=Math.max(min,Math.round(of.fee*1.2));
   openModal("向 "+esc(b.cn)+" 还价",
     `<div class="hint">${esc(b.cn)} 当前报价 <b style="color:var(--acc)">${money(of.fee)}</b>（${esc(p.cn)} 身价 ${money(p.value)}）。<br>每份报价只能还价一次：要价在对方承受范围内会被直接接受；略高时对方可能给出最终报价；过高则对方退出谈判。</div>
-     <div style="margin-top:12px"><label>你的要价（£）</label><input id="co-fee" type="number" value="${sug}" style="width:180px"></div>`,
-    `<button class="pri" onclick="submitCounter(${i})">发出还价</button><button onclick="closeModal()">取消</button>`);
+     <div style="margin-top:12px"><label for="co-fee">你的要价（£）</label><input id="co-fee" type="number" min="${min}" step="1" value="${sug}" style="width:180px"></div>`,
+    `<button id="co-submit" class="pri">发出还价</button><button onclick="closeModal()">取消</button>`);
+  const submit=$("#co-submit");
+  if(submit) submit.onclick=()=>submitCounter(WORLD.offers.indexOf(of));
 }
 function submitCounter(i){
-  const of=WORLD.offers[i]; if(!of) return; const p=P(of.pid), b=C(of.club);
+  const of=WORLD.offers[i];
+  if(!of){ toast("报价已失效","bad"); closeModal(); return; }
   const dateError=offerDateError(of); if(dateError){ toast(dateError,"bad"); return; }
-  const v=+$("#co-fee").value; if(!(v>of.fee)){ toast("要价需高于当前报价","bad"); return; }
-  of.countered=true;
-  const max=of.max||Math.round(of.fee*1.2);
-  if(v<=max){ of.fee=Math.round(v/1000)*1000; of.until=Math.min(WORLD.day+7, windowEndDay()); toast(`${b.cn} 接受了你 ${money(of.fee)} 的要价`); }
-  else if(v<=max*1.3 && rnd()<0.55){ of.fee=max; of.final=true; of.until=Math.min(WORLD.day+5, windowEndDay()); toast(`${b.cn} 无法满足要价，提高到 ${money(max)}——这是最终报价`,"warn"); }
-  else { WORLD.offers.splice(i,1); toast(`${b.cn} 认为要价离谱，退出了谈判`,"bad"); const it=interestList().find(x=>x.pid===p.id&&x.club===b.id); if(it) it.heat*=0.5; }
+  if(of.countered || of.release || of.type==="loan") return;
+  const input=$("#co-fee"); if(!input) return;
+  const v=Number(input.value);
+  if(!Number.isSafeInteger(v) || v<=of.fee){ toast("要价须为高于当前报价的整数英镑","bad"); return; }
+  const p=P(of.pid), b=C(of.club);
+  const partiesError=offerPartiesError(p,b,UC());
+  if(partiesError){ toast(partiesError,"bad"); return; }
+  const wage=of.wage||wageDemand(p,b), annual=wage*52;
+  if(!Number.isFinite(annual) || annual<=0){ toast("报价工资无效","bad"); return; }
+  const funds=canAfford(b,0,annual);
+  const max=Math.min(of.max||Math.round(of.fee*1.2),Math.floor(avail(b)-annual*funds.weeks/52));
+  if(!funds.ok || max<=of.fee){ toast(`${b.cn} 当前无法提高报价，原报价仍保留至到期`,"warn"); closeModal(); return; }
+  if(v<=max){
+    Object.assign(of,{fee:v,wage,countered:true,until:Math.min(WORLD.day+7,windowEndDay())});
+    toast(`${b.cn} 接受了你 ${money(of.fee)} 的要价，请确认出售`);
+  } else if(v<=max*1.3 && rnd()<0.55){
+    Object.assign(of,{fee:max,wage,countered:true,final:true,until:Math.min(WORLD.day+5,windowEndDay())});
+    toast(`${b.cn} 无法满足要价，提高到 ${money(max)}——这是最终报价`,"warn");
+  } else {
+    WORLD.offers.splice(i,1); toast(`${b.cn} 认为要价离谱，退出了谈判`,"bad");
+    const it=interestList().find(x=>x.pid===p.id&&x.club===b.id); if(it) it.heat*=0.5;
+  }
   closeModal(); render();
 }
 // ---------- 解约 ----------
@@ -15404,15 +15434,15 @@ function vTransfer(v){
       const d=el("div"); d.style.cssText="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--row-line);flex-wrap:wrap";
       d.innerHTML=`${crestHTML(b)}<b>${esc(b.cn)}</b><span class="tag t-n">${LGS(b)}</span>
         <span class="hint">报价</span><b style="cursor:pointer" onclick="showPlayer(${p.id})">${esc(p.cn)}</b>
-        <span class="tag t-${POS_GRP[p.pos]}">${POS_CN[p.pos]}</span>${perfTag(p)}${att}${of.final?'<span class="tag t-w">最终报价</span>':''}
-        ${of.atAsk?'<span class="tag t-ok">已到要价</span>':(p.listed?`<span class="tag t-w">低于要价 ${money(Math.max(0,sellPrice(p)-of.fee))}</span>`:'')}${of.pitched?'<span class="tag t-i">推销所得</span>':''}${of.release?'<span class="tag t-b">解约金条款触发·不可拒绝</span>':''}
+        <span class="tag t-${POS_GRP[p.pos]}">${POS_CN[p.pos]}</span>${perfTag(p)}${att}${of.final?'<span class="tag t-w">最终报价</span>':of.countered?'<span class="tag t-ok">对方已接受还价</span>':''}
+        ${of.atAsk?'<span class="tag t-ok">已到要价</span>':(p.listed&&of.fee<sellPrice(p)?`<span class="tag t-w">低于要价 ${money(sellPrice(p)-of.fee)}</span>`:'')}${of.pitched?'<span class="tag t-i">推销所得</span>':''}${of.release?'<span class="tag t-b">解约金条款触发·不可拒绝</span>':''}
         <span style="flex:1"></span>
         <b style="color:var(--acc);font-size:14px">${money(of.fee)}</b>
         <span class="hint">身价 ${money(p.value)} · ${expiryText}</span>`;
-      const acc=el("button","sm pri","接受"); acc.disabled=!!dateError; acc.onclick=()=>acceptOffer(i); d.appendChild(acc);
+      const acc=el("button","sm pri",of.countered?"确认出售":"接受"); acc.disabled=!!dateError; acc.onclick=()=>acceptOffer(WORLD.offers.indexOf(of)); d.appendChild(acc);
       if(of.release){ const hint=el("span","hint","解约金触发，只能接受"); d.appendChild(hint); }
-      else { if(!of.countered){ const co=el("button","sm","还价"); co.disabled=!!dateError; co.onclick=()=>counterOffer(i); d.appendChild(co); }
-      const rej=el("button","sm","拒绝"); rej.onclick=()=>rejectOffer(i); d.appendChild(rej); }
+      else { if(!of.countered){ const co=el("button","sm","还价"); co.disabled=!!dateError; co.onclick=()=>counterOffer(WORLD.offers.indexOf(of)); d.appendChild(co); }
+      const rej=el("button","sm","拒绝"); rej.onclick=()=>rejectOffer(WORLD.offers.indexOf(of)); d.appendChild(rej); }
       o.appendChild(d);
     });
     v.appendChild(o);
@@ -17918,6 +17948,13 @@ function appearanceCard(){
 }
 const RELEASE_NOTES=/* RELEASE_NOTES_START */
 [
+  {
+    "version": "20261210.5",
+    "notes": [
+      "修复 K2 升降级附加赛缺少赛程时无法进入新赛季的问题。旧档会补排缺失的比赛，保留已完成的赛果。",
+      "出售球员时，买家先核算可用资金和工资预算再接受还价。谈妥后可按议定金额确认出售。"
+    ]
+  },
   {
     "version": "20261207.2",
     "notes": [
