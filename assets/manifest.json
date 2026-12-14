@@ -12,7 +12,7 @@
     {
       "path": "sw.js",
       "bytes": 199801,
-      "sha256": "fad4c8e68c79630d447ddab9265ad41a3456875d33a2c0605f70737eb46f378b"
+      "sha256": "553337a470942e623b934e1f78b94c7d4e5ab0e5723dff93313acb838aa0b628"
     },
     {
       "path": "index.html",
@@ -46,8 +46,8 @@
     },
     {
       "path": "dadadagame-notice.js",
-      "bytes": 20623,
-      "sha256": "2138eb1af4b77091e7669afc8e4d9bca3c7cec69d03d583043a27c5052da9ca3"
+      "bytes": 21608,
+      "sha256": "5f671cbd2e61b85bed8dff45be1be85055de9655f1ff10e54d8fc79600eb1f2e"
     },
     {
       "path": "assets/images/0b544ee5e6d7a18cb95cb8fa.webp",
